@@ -294,16 +294,19 @@
   }
   function showInstruction(p, rj) {
     const t = p.single.turns, frac = Core.fmtTurn(Math.abs(t)).replace(" turn clockwise", "").replace(" turn", "");
-    $("instr").style.display = "flex";
+    $("instr").style.display = "flex"; $("headline").style.display = "none";
     $("instrBolt").textContent = p.single.name;
     $("instrFrac").textContent = frac;
     $("instrGlyph").textContent = t > 0 ? "↻" : "↺";
     $("instrDir").textContent = (t > 0 ? "CLOCKWISE" : "ANTICLOCKWISE") + " (from behind)";
     const combo = p.combo.filter((c) => c.turns).map((c) => `Bolt ${c.name}: ${Core.fmtTurn(c.turns)}`);
-    $("instrMore").style.display = combo.length > 1 ? "" : "none";
+    $("instrMore").style.visibility = combo.length > 1 ? "visible" : "hidden";
     $("instrCombo").textContent = combo.join(" · ") + (rj.note ? ` (${rj.note})` : "");
   }
-  function hideInstruction() { $("instr").style.display = "none"; $("instrMore").style.display = "none"; }
+  function hideInstruction(headline = "", cls = "") {
+    $("instr").style.display = "none"; $("instrMore").style.visibility = "hidden"; $("instrMore").open = false;
+    const h = $("headline"); h.style.display = ""; h.textContent = headline; h.className = "headline " + cls;
+  }
   function renderCollimate() {
     const L = S.last, res = L?.res;
     drawDonut(res); drawHistory();
@@ -326,7 +329,7 @@
     const adv = $("advice");
     if (!n) {
       $("bigNum").innerHTML = NODATA; $("bigNum").className = "bignum";
-      setMeter(0, false); hideInstruction();
+      setMeter(0, false); hideInstruction(!L ? "Waiting for frames" : res && !res.ok ? "No usable star" : "Measuring…");
       $("verdict").textContent = res && !res.ok ? res.message : L ? "Waiting for a usable frame…" : "Waiting for frames…";
       $("verdict").className = "verdict muted";
       adv.innerHTML = !L ? (S.dir || S.x?.api?.on || S.demo ? "Waiting for the first frame…" : "Waiting for frames. Connect NINA on the <b>Setup</b> tab, or try <b>Demo</b>.") : res && !res.ok ? res.message : "Collecting frames – hold still…";
@@ -341,15 +344,15 @@
     $("verdict").className = "verdict " + (n < N ? "muted" : "l" + v.level);
     afterCollimate(f, n, N, null);
     $("sumReadings").textContent = S.series.length ? `now ${pct(f)} %` + (S.series.some((x) => x.mark) ? ` · ${S.series.filter((x) => x.mark).length} adjustments this session` : "") : "";
-    hideInstruction();
-    if (n < Math.min(N, 3)) { adv.innerHTML = "Collecting frames – hold still…"; updateGlance(); return; }
+    if (n < Math.min(N, 3)) { hideInstruction("Measuring…"); adv.innerHTML = "Collecting frames – hold still…"; updateGlance(); return; }
     if (f < 0.02) {
+      hideInstruction("✓ Excellent", "l3");
       if (n >= N) S.starExcellentAt = Date.now();
       adv.innerHTML = "<b>Collimation is excellent.</b> Run the <b>lock-screw check</b> below, then refocus and finish in <b>Field check</b>.";
       announce("star", "Excellent. Leave it there."); updateGlance(); return;
     }
-    if (n >= N && f < 2.5 * unc) { adv.innerHTML = `<b>Within the seeing noise.</b> The offset (${pct(f)} %) isn't clearly bigger than its uncertainty (± ${(unc * 100).toFixed(1)} %), so an adjustment now could make things worse. Keep watching; the app averages more frames when the seeing is poor.`; updateGlance(); return; }
-    if (!calReady()) { adv.innerHTML = "The shadow is off-centre (see the yellow arrow). Do the one-time <b>2 · Calibrate</b> step and I'll tell you exactly which bolt to turn and by how much."; updateGlance(); return; }
+    if (n >= N && f < 2.5 * unc) { hideInstruction("Hold – within the seeing noise"); adv.innerHTML = `<b>Within the seeing noise.</b> The offset (${pct(f)} %) isn't clearly bigger than its uncertainty (± ${(unc * 100).toFixed(1)} %), so an adjustment now could make things worse. Keep watching; the app averages more frames when the seeing is poor.`; updateGlance(); return; }
+    if (!calReady()) { hideInstruction("Calibrate first"); adv.innerHTML = "The shadow is off-centre (see the yellow arrow). Do the one-time <b>2 · Calibrate</b> step and I'll tell you exactly which bolt to turn and by how much."; updateGlance(); return; }
     const rj = rotatedJ(S.cal);
     const p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
     if (n >= N) announce("star", `Bolt ${p.single.name}, ${Core.spokenTurn(p.single.turns)}.`);

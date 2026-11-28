@@ -187,6 +187,13 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
 .bolts button{min-height:44px}
 .demo-panel{margin-top:16px}
 #tab-field:not(.has-data) .after-data{display:none}
+/* fixed-height regions so the pane doesn't jump as the state changes frame to frame */
+.headbox{min-height:120px;display:flex;flex-direction:column;justify-content:center}
+.headline{font-size:34px;font-weight:700;color:var(--muted);line-height:1.2}
+.headline.l3{color:var(--good)}
+#nextCard #advice{min-height:84px}
+#nextCard #warnings{min-height:1.5em}
+#frameInfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -291,6 +298,8 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
     <div>
       <div class="card" id="nextCard">
         <h2>Next step</h2>
+        <div class="headbox">
+        <div id="headline" class="headline">Waiting for frames</div>
         <div id="instr" class="instr" style="display:none" aria-live="polite">
           <div class="tile" id="instrBolt">A</div>
           <div class="instr-body">
@@ -298,7 +307,8 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
             <div class="instr-dir" id="instrDir">CLOCKWISE</div>
           </div>
         </div>
-        <details id="instrMore" class="more" style="display:none"><summary>Or, more precisely…</summary><div id="instrCombo" class="muted"></div></details>
+        </div>
+        <details id="instrMore" class="more" style="visibility:hidden"><summary>Or, more precisely…</summary><div id="instrCombo" class="muted"></div></details>
         <div class="advice" id="advice" role="status" aria-live="polite">Waiting for frames. Connect NINA on the <b>Setup</b> tab, or try <b>Demo</b>.</div>
         <div class="advice" id="shapeNote" style="display:none;border-left-color:var(--warn);font-size:18px"></div>
         <div class="readout">
