@@ -422,14 +422,21 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
     </ol>
     <h3>Each session</h3>
     <ol>
-      <li>Let the scope cool with the fan on. Point at a bright star (mag 2–4) and <b>centre it</b> (an off-centre star gives a lopsided donut even when collimated).</li>
-      <li>Defocus until the donut is roughly 60–100 px across.</li>
-      <li>In NINA's Imaging tab set a short snapshot (start at 1–2 s; the star must not saturate) and turn on <b>Loop</b> and <b>Save</b>.</li>
-      <li><b>Calibrate bolts</b> tab: do this once (and again if you rotate the camera).</li>
+      <li>Let the scope cool with the fan on. Point at a bright star (mag 2–4) and <b>centre it</b>. An off-centre star gives a lopsided donut even when collimated.</li>
+      <li>Defocus until the donut is roughly 60–100 px across. Or let the <b>Focuser</b> card do it: <b>Defocus for star test</b> remembers your focus position and suggests the right amount from the donut size.</li>
+      <li>Get frames flowing: press <b>Start exposures</b> in the NINA control card, or run NINA's snapshot loop with <b>Loop</b> and <b>Save</b> ticked. Start at 1–2 s; the star must not saturate.</li>
+      <li><b>Calibrate bolts</b> tab: do this once, and again if you rotate the camera. Its <b>Live view</b> shows the donut and where the star sits in the frame, so you can recentre between steps, or let <b>Mount recentring</b> do it.</li>
       <li><b>Collimate</b> tab: wait for the average to settle, make the suggested turn, recentre the star if it moved, then press <b>I've adjusted</b>. Repeat until you're in the green.</li>
-      <li>Tighten the locking screws and check the reading didn't change.</li>
-      <li>Focus, take a 10–30 s frame, and check it in <b>Field check</b>.</li>
+      <li>Run the <b>Lock-screw check</b>.</li>
+      <li>Return to focus (the Focuser card can run NINA's autofocus) and finish in <b>Field check</b> with <b>Live</b> on, using 10–30 s frames.</li>
     </ol>
+    <p>The <b>Full sequence…</b> button on the Focuser card walks through defocus → collimate → refocus → focused-field check for you.</p>
+    <h3>Reading the numbers</h3>
+    <ul>
+      <li><b>8.1 % ± 0.7</b>: the averaged shadow offset and its uncertainty. When the seeing is poor, the app averages more frames (up to 24, shown as "raised for the seeing") and holds back instructions while the offset is within the noise, so you don't chase turbulence. You can switch this off in Settings.</li>
+      <li><b>Below 2 %</b> is excellent, <b>below 5 %</b> good, and above 10 % needs adjustment.</li>
+      <li>An orange note about a <b>triangular</b> donut means pinched optics: the primary's mirror clips are too tight. Loosen them until they just touch the mirror; turning the bolts can't fix this. An <b>oval</b> donut means astigmatism or a strained mirror, or the star isn't centred. Shape is only judged once the star is centred.</li>
+    </ul>
     <h3>Daytime checks (no stars needed)</h3>
     <ol>
       <li>Put a camera in the focuser (your guide camera with a short lens, or behind a sight tube) and light the tube evenly from the front. A white sheet or flat panel works well.</li>
@@ -441,7 +448,11 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
     <h3>Extras</h3>
     <ul>
       <li><b>Audio</b> (top right): the app reads each adjustment aloud and beeps faster as you get closer, so you can work at the back of the tube without watching the screen. Turn it on with a click, because browsers need one before they'll play sound.</li>
-      <li><b>NINA control</b> (Collimate tab): with NINA's <i>Advanced API</i> plugin installed, the app takes each exposure itself. Frames still arrive through the connected folder. Set the exposures in Settings.</li>
+      <li><b>NINA control</b> (Collimate tab): with NINA's <i>Advanced API</i> plugin installed, the app takes each exposure itself. Frames arrive through the connected folder or the NINA API connection. Set the exposures in Settings.</li>
+      <li><b>Connect via NINA API</b> (top bar): fetches each new image straight from NINA, with no folder needed. It works in any browser, Firefox included, and from another device on your network (Settings → Host). NINA must save images as FITS, and the plugin must let the browser read its replies; <b>Test connection</b> tells you whether it does.</li>
+      <li><b>Focuser</b> (Collimate tab): reads the focuser position, defocuses for the star test, returns to the remembered focus, and can run NINA's autofocus afterwards. Settings → Focuser holds the defocus amount and direction, the target donut size and the autofocus option.</li>
+      <li><b>Mount recentring</b> (Calibrate bolts tab): nudges the mount to bring the star back to the centre, with no plate solving, so it works on a donut. Calibrate it once per session; it nudges east and north and watches the star. <b>Auto-recentre</b> stays off until you turn it on, never moves while a calibration is measuring, and <b>Stop</b> halts it immediately. If calibration says the star barely moved, raise the nudge rate in Settings → Mount recentring.</li>
+      <li><b>Replay</b> (Collimate tab): play saved FITS frames back through the app as if live. It's useful on cloudy nights for practice, and for sending me a session that misbehaved.</li>
       <li><b>Focused-field collimation</b> (Field check tab): for the final polish, focus, turn on <b>Live</b> and use 10–30 s exposures. The white ring shows where the coma pattern is centred; collimation is perfect when it sits on the cyan cross. Calibrate the bolts on the focused field once.</li>
       <li><b>Sensor tilt plate</b>: same idea. Calibrate the tilt-plate screws once, then follow the instructions.</li>
       <li><b>Lock-screw check</b>: measures before and after tightening the locking screws, and warns if the locks pulled things out of line.</li>

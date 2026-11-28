@@ -2,8 +2,10 @@
 
 A browser-based collimation assistant for fast Newtonians (built around a Sky-Watcher Quattro 150P + ToupTek ATR585M), working alongside NINA.
 
-* **Collimate** - live defocused-star analysis with bolt-by-bolt instructions, spoken guidance and proximity beeps
-* **Calibrate bolts** - learns how each primary bolt moves the shadow
+* **Collimate** - live defocused-star analysis with bolt-by-bolt instructions, a ± uncertainty that adapts to the seeing, a pinched-optics/astigmatism check, spoken guidance and proximity beeps
+* **NINA integration** (Advanced API plugin) - trigger exposures, fetch frames without a folder (works in Firefox), defocus/refocus with optional autofocus, and recentre the star by nudging the mount
+* **Replay** - run saved FITS frames back through the app
+* **Calibrate bolts** - learns how each primary bolt moves the shadow, with a live view and star-position map for recentring
 * **Field check** - focused-field coma centre (final collimation polish), tilt plate guidance, spacing diagnosis
 * **Daytime: focuser view** - secondary and primary checks from a focuser camera, against a saved known-good reference
 * **History** - every settled reading, check and calibration, with CSV/JSON export
@@ -11,7 +13,7 @@ A browser-based collimation assistant for fast Newtonians (built around a Sky-Wa
 Everything runs locally in the browser; nothing is uploaded.
 
 ## Use
-Open the page in Microsoft Edge or Google Chrome. To install it as an app, choose *Install* (the icon in the address bar, or the menu: *Apps → Install this site as an app*).
+Open the page in Microsoft Edge or Google Chrome. Firefox works too, using *Connect via NINA API* instead of folder watching. To install it as an app, choose *Install* (the icon in the address bar, or the menu: *Apps → Install this site as an app*).
 It works offline once installed.
 
 ## Hosting on GitHub Pages
