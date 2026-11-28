@@ -512,7 +512,7 @@
     X.api.timer = setInterval(apiPoll, Math.max(500, S.settings.poll));
   }
   async function apiPoll() {
-    if (!X.api.on || X.api.busy) return;
+    if (!X.api.on || X.api.busy || S.replaying) return;
     X.api.busy = true;
     try {
       const n = await apiCount();
@@ -532,6 +532,43 @@
 
   $("btnNinaTest").onclick = ninaTest;
   $("btnNinaLoop").onclick = ninaLoop;
+
+  // ------------------------------------------------------------------ replay saved frames (any browser)
+  X.replay = { files: [], i: 0, timer: null, paused: false };
+  function replayStart(fileList) {
+    const files = [...fileList].filter((f) => /\.(fits?|fts)$/i.test(f.name))
+      .sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
+    if (!files.length) { toast("No FITS files found in that selection."); return; }
+    replayStop(true);
+    if (S.demo) stopDemo();
+    Object.assign(X.replay, { files, i: 0, paused: false });
+    S.replaying = true; S.hist = []; S.series = []; S.frames = 0; S.loggedCycle = false;
+    $("replayBar").style.display = "inline-flex"; $("btnReplayPause").textContent = "Pause";
+    setStatus(`Replaying ${files.length} saved frames`, "demo");
+    replayStep();
+  }
+  async function replayStep() {
+    const R = X.replay;
+    if (!S.replaying || R.paused) return;
+    if (R.i >= R.files.length) { $("replayText").textContent = `Finished: ${R.files.length} frames`; S.replaying = false; setStatus("Replay finished", ""); return; }
+    const f = R.files[R.i++];
+    try { handleFrame(Core.parseFITS(await f.arrayBuffer()), f.name); } catch (err) { toast(`Skipped ${f.name}: ${err.message}`); }
+    $("replayText").textContent = `Frame ${R.i}/${R.files.length}`;
+    R.timer = setTimeout(replayStep, Number($("replaySpeed").value) + (S.fieldLive ? 300 : 0));
+  }
+  function replayStop(quiet) {
+    clearTimeout(X.replay.timer); S.replaying = false; X.replay.paused = false;
+    $("replayBar").style.display = "none";
+    if (!quiet) setStatus(S.dir ? `Watching ${S.dir.name}` : X.api.on ? "NINA API connected" : "Not connected", S.dir || X.api.on ? "live" : "");
+  }
+  $("fileReplay").onchange = (e) => { replayStart(e.target.files); e.target.value = ""; };
+  $("dirReplay").onchange = (e) => { replayStart(e.target.files); e.target.value = ""; };
+  $("btnReplayStop").onclick = () => replayStop();
+  $("btnReplayPause").onclick = () => {
+    const R = X.replay; R.paused = !R.paused;
+    $("btnReplayPause").textContent = R.paused ? "Resume" : "Pause";
+    if (!R.paused) replayStep();
+  };
 
   // ------------------------------------------------------------------ init
   function initExtras() {

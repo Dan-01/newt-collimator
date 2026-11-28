@@ -1,0 +1,18 @@
+<!-- ===== MOUNT CARD: insert in the Calibrate bolts tab, after the "Live view" card ===== -->
+    <div class="card" style="margin-top:16px">
+      <h2>Mount recentring <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
+      <div class="muted" style="font-size:15px">Nudges the mount to bring the star back to the centre, using the live star position. No plate solving, so it works on a defocused donut. Calibrate once per session: the app nudges east and north and watches how far the star moves.</div>
+      <div class="row">
+        <button id="btnMountCal">Calibrate mount nudges</button>
+        <button id="btnMountRecentre" class="primary">Recentre now</button>
+        <button id="btnMountAuto">Auto-recentre: off</button>
+        <button id="btnMountStop" style="display:none">Stop</button>
+      </div>
+      <div id="mountStatus" class="muted" style="margin-top:10px;font-size:17px"></div>
+    </div>
+<!-- ===== SETTINGS ROWS: insert in dlgSettings before the Cancel/Save row ===== -->
+  <h3 style="margin:16px 0 4px">Mount recentring</h3>
+  <label>Nudge rate (NINA axis rate) <input type="number" id="setMountRate" step="0.005"></label>
+  <label>Maximum rate <input type="number" id="setMountMaxRate" step="0.01"></label>
+  <label>Nudge length (ms) <input type="number" id="setMountPulse" step="100"></label>
+  <label>Settle time after a nudge (ms) <input type="number" id="setMountSettle" step="100"></label>

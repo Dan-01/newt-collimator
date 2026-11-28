@@ -120,9 +120,21 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <div class="muted" id="frameInfo" style="margin-top:6px"></div>
         <div class="warn" id="warnings" style="margin-top:6px"></div>
         <div class="advice" id="advice">Connect your NINA image folder (or try Demo mode), centre a bright star, defocus it into a donut and start NINA's snapshot loop with <b>Save</b> ticked.</div>
+        <div class="advice" id="shapeNote" style="display:none;border-left-color:var(--warn);font-size:18px"></div>
         <div class="row">
           <button id="btnAdjusted" class="big">I've adjusted – restart average</button>
           <label class="muted"><input type="file" id="fileDonut" accept=".fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileDonut').click()">Analyse a FITS file…</button></label>
+        </div>
+        <div class="row">
+          <input type="file" id="fileReplay" accept=".fits,.fit,.fts" multiple style="display:none">
+          <input type="file" id="dirReplay" webkitdirectory style="display:none">
+          <button onclick="document.getElementById('fileReplay').click()">Replay saved frames…</button>
+          <button onclick="document.getElementById('dirReplay').click()">Replay a folder…</button>
+          <span id="replayBar" style="display:none;align-items:center;gap:10px">
+            <span id="replayText" class="muted"></span>
+            <select id="replaySpeed" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px"><option value="1500">Slow</option><option value="600" selected>Normal</option><option value="50">Fast</option></select>
+            <button id="btnReplayPause">Pause</button><button id="btnReplayStop">Stop</button>
+          </span>
         </div>
       </div>
       <div class="card" style="margin-top:16px">
@@ -138,6 +150,23 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
           <span class="muted" id="ninaExpLabel"></span>
         </div>
         <div class="muted" id="ninaStatus" style="margin-top:8px">The app can ask NINA to take each exposure, so you don't need a snapshot loop. Install the Advanced API plugin in NINA, then set the exposure in Settings. Frames still arrive through the connected folder.</div>
+      </div>
+      <div class="card" id="focusCard" style="margin-top:16px">
+        <h2>Focuser <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
+        <div class="row" style="margin-top:0">
+          <span>Position: <b id="focPos">–</b></span>
+          <span class="muted">Remembered focus: <b id="focFocusPos">not set</b></span>
+        </div>
+        <div class="row">
+          <button id="btnFocRead">Read focuser</button>
+          <button id="btnFocSetHere">Set focus = here</button>
+          <button id="btnFocDefocus" class="primary">Defocus for star test</button>
+          <button id="btnFocReturn">Return to focus</button>
+        </div>
+        <div id="focSuggest" style="margin-top:10px"></div>
+        <div class="row"><button id="btnFocAdjust" disabled>Apply suggested defocus</button><button id="btnFocSeq" class="primary">Full sequence…</button></div>
+        <div class="muted" id="focStatus" style="margin-top:8px">The app can defocus for the star test, then return to the remembered focus (optionally running NINA's autofocus). Requires the focuser connected in NINA and readable API replies.</div>
+        <div id="focWiz"></div>
       </div>
       <div class="card" style="margin-top:16px">
         <h2>Lock-screw check</h2>
@@ -173,6 +202,17 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
           <div class="muted" style="margin-top:6px;font-size:15px">Whole frame: keep the star inside the green circle around the centre cross.</div>
         </div>
       </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Mount recentring <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
+      <div class="muted" style="font-size:15px">Nudges the mount to bring the star back to the centre, using the live star position. No plate solving, so it works on a defocused donut. Calibrate once per session: the app nudges east and north and watches how far the star moves.</div>
+      <div class="row">
+        <button id="btnMountCal">Calibrate mount nudges</button>
+        <button id="btnMountRecentre" class="primary">Recentre now</button>
+        <button id="btnMountAuto">Auto-recentre: off</button>
+        <button id="btnMountStop" style="display:none">Stop</button>
+      </div>
+      <div id="mountStatus" class="muted" style="margin-top:10px;font-size:17px"></div>
     </div>
     <div class="card" style="margin-top:16px">
       <h2>Label your primary bolts</h2>
@@ -422,7 +462,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 
 <dialog id="dlgSettings" style="max-height:90vh;overflow:auto">
   <h2 style="margin-top:0">Settings</h2>
-  <label>Frames to average <input type="number" id="setAverage" min="1" max="50"></label>
+  <label>Frames to average (minimum) <input type="number" id="setAverage" min="1" max="50"></label>
+  <label>Average more in poor seeing <select id="setAutoAvg"><option value="1">On</option><option value="0">Off</option></select></label>
   <label>Correction gain (0.3–1) <input type="number" id="setGain" min="0.2" max="1" step="0.05"></label>
   <label>Calibration test turn <select id="setTurn"><option value="0.0625">1/16 turn</option><option value="0.125">1/8 turn</option><option value="0.25">1/4 turn</option></select></label>
   <label>Saturation level (ADU) <input type="number" id="setSat"></label>
@@ -444,6 +485,16 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
   <label>Rotation direction <select id="setRotSign"><option value="1">Normal</option><option value="-1">Reversed</option></select></label>
   <h3 style="margin:16px 0 4px">Tilt plate</h3>
   <label>Number of tilt screws <select id="setTiltScrews"><option value="3">3</option><option value="4">4</option></select></label>
+  <h3 style="margin:16px 0 4px">Focuser</h3>
+  <label>Defocus amount (steps) <input type="number" id="setDefocusSteps" min="1"></label>
+  <label>Defocus direction <select id="setDefocusDir"><option value="1">Outward (+ steps)</option><option value="-1">Inward (− steps)</option></select></label>
+  <label>Target donut radius (px) <input type="number" id="setDonutR" min="15" max="120"></label>
+  <label>Run NINA autofocus after refocus <select id="setRefocusAF"><option value="0">No</option><option value="1">Yes</option></select></label>
+  <h3 style="margin:16px 0 4px">Mount recentring</h3>
+  <label>Nudge rate (NINA axis rate) <input type="number" id="setMountRate" step="0.005"></label>
+  <label>Maximum rate <input type="number" id="setMountMaxRate" step="0.01"></label>
+  <label>Nudge length (ms) <input type="number" id="setMountPulse" step="100"></label>
+  <label>Settle time after a nudge (ms) <input type="number" id="setMountSettle" step="100"></label>
   <div class="row" style="justify-content:flex-end"><button id="btnSetCancel">Cancel</button><button id="btnSetSave" class="primary">Save</button></div>
 </dialog>
 <div class="toast" id="toast"></div>
@@ -687,6 +738,39 @@ const Core = (() => {
     return { cx: sx / Math.max(n, 1), cy: sy / Math.max(n, 1), r: Math.sqrt(n / Math.PI) };
   }
 
+  /* Edge shape of the defocused disc: radius r(θ) of the boundary around the fitted
+     centre, expanded in harmonics. m=2 → oval (astigmatism, or seeing/off-axis),
+     m=3 → triangular (pinched optics: mirror clips too tight). Returned as complex
+     coefficients relative to the mean radius, so frames can be vector-averaged:
+     real aberrations keep their orientation, seeing wobble averages away. */
+  function edgeHarmonics(mask, w, h, c) {
+    const er = erode(mask, w, h, 1), bins = 72, sum = new Float64Array(bins), cnt = new Float64Array(bins);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        if (!mask[p] || er[p]) continue;
+        const dx = x - c.cx, dy = y - c.cy, k = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * bins) % bins;
+        sum[k] += Math.hypot(dx, dy); cnt[k]++;
+      }
+    const rs = [], th = [];
+    for (let k = 0; k < bins; k++) if (cnt[k]) { rs.push(sum[k] / cnt[k]); th.push(((k + 0.5) / bins) * 2 * Math.PI - Math.PI); }
+    if (rs.length < bins * 0.7) return null;
+    const r0 = rs.reduce((a, b) => a + b, 0) / rs.length, out = {};
+    for (const m of [2, 3]) {
+      let a = 0, b = 0;
+      for (let i = 0; i < rs.length; i++) { a += rs[i] * Math.cos(m * th[i]); b += rs[i] * Math.sin(m * th[i]); }
+      out["m" + m] = [(2 * a) / rs.length / r0, (2 * b) / rs.length / r0];
+    }
+    return out;
+  }
+  function shapeVerdict(m2, m3) {
+    // m2, m3: averaged complex coefficients; amplitudes are fractions of the radius
+    const a2 = Math.hypot(...m2), a3 = Math.hypot(...m3), msgs = [];
+    if (a3 > 0.025) msgs.push({ level: a3 > 0.05 ? 0 : 1, text: `Donut looks triangular (${(a3 * 100).toFixed(1)} %): classic sign of pinched optics. The primary's mirror clips are probably too tight; back them off until they just touch the mirror. Bolt adjustments can't fix this.` });
+    if (a2 > 0.035) msgs.push({ level: a2 > 0.07 ? 0 : 1, text: `Donut looks oval (${(a2 * 100).toFixed(1)} %): astigmatism or a strained mirror, or the star isn't centred. If it persists with the star centred and a steady sky, check the mirror clips and that the primary isn't pinched in its cell.` });
+    return { a2, a3, msgs };
+  }
+
   // ------------------------------------------------------------------ donut
   function analyseDonut(img, opt = {}) {
     const level = opt.level ?? 0.25, minR = opt.minRadius ?? 8, sat = opt.saturation ?? 65535;
@@ -739,6 +823,7 @@ const Core = (() => {
     const ci = Math.round(o.cy) * cw + Math.round(o.cx);
     if (!disc[ci]) return { ...base2, message: "Shadow breaks through the disc - collimation is far out; use the Cheshire/laser first." };
     const s = maskCircle(shadow, cw, ch);
+    const shape = edgeHarmonics(disc, cw, ch, o);
     let sw = 0, swx = 0, swy = 0;
     for (let y = 0; y < ch; y++)
       for (let x = 0; x < cw; x++) {
@@ -756,7 +841,7 @@ const Core = (() => {
       nx: dx / o.r, ny: dy / o.r,
       offsetFrac: Math.hypot(dx, dy) / o.r,
       ringDx: sw ? swx / sw : NaN, ringDy: sw ? swy / sw : NaN,
-      peak, saturated,
+      peak, saturated, shape,
       fieldPos: [(o.cx + x0) / w, (o.cy + y0) / h],
     };
   }
@@ -1100,7 +1185,8 @@ const Core = (() => {
     const sx = cx + off[0], sy = cy + off[1];
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const inD = Math.hypot(x - cx, y - cy) <= R, inS = Math.hypot(x - sx, y - sy) <= R * rf;
+        const ang = Math.atan2(y - cy, x - cx), Re = R * (1 + (o.oval ?? 0) * Math.cos(2 * (ang - (o.ovalAngle ?? 0))) + (o.tri ?? 0) * Math.cos(3 * (ang - (o.triAngle ?? 0))));
+        const inD = Math.hypot(x - cx, y - cy) <= Re, inS = Math.hypot(x - sx, y - sy) <= R * rf;
         const vane = Math.abs(x - sx) < 1 || Math.abs(y - sy) < 1;
         pupil[y * w + x] = inD && !inS && !vane ? 1 : 0;
       }
@@ -1191,7 +1277,7 @@ const Core = (() => {
   }
 
   return {
-    headerInfo, rotateJ, spokenTurn, fitComa, fitTilt, lstsq,
+    headerInfo, rotateJ, shapeVerdict, spokenTurn, fitComa, fitTilt, lstsq,
     synthFocuser,
     parseFITS, sampleStats, percentileOf, blur, bin, analyseDonut, verdict, prescribe, fmtTurn,
     measureStars, analyseField, analyseSecondary, synthDonut, synthField, gauss, rng,
@@ -1207,7 +1293,7 @@ if (typeof module !== "undefined") module.exports = Core;
   const $ = (id) => document.getElementById(id);
   const BOLTS = ["A", "B", "C"];
   const DEFAULTS = { average: 8, gain: 0.7, turn: 0.125, saturation: 65535, arrow: 8, scale: 1.16, depth: 3, poll: 1000,
-    voice: 1, beeps: 1, ninaHost: "localhost", ninaPort: 1888, donutExp: 2, fieldExp: 15, gainNina: "", camAngle: "", rotSign: 1, tiltScrews: 3 };
+    autoAvg: 1, voice: 1, beeps: 1, defocusSteps: 300, defocusDir: 1, targetDonutR: 40, refocusAF: 0, ninaHost: "localhost", ninaPort: 1888, donutExp: 2, fieldExp: 15, gainNina: "", camAngle: "", rotSign: 1, tiltScrews: 3 };
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem("collim." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -1251,7 +1337,7 @@ if (typeof module !== "undefined") module.exports = Core;
 
   // settings
   const setMap = { setAverage: "average", setGain: "gain", setTurn: "turn", setSat: "saturation", setArrow: "arrow", setScale: "scale", setDepth: "depth", setPoll: "poll",
-    setVoice: "voice", setBeeps: "beeps", setNinaHost: "ninaHost", setNinaPort: "ninaPort", setDonutExp: "donutExp", setFieldExp: "fieldExp", setGainNina: "gainNina",
+    setAutoAvg: "autoAvg", setDefocusSteps: "defocusSteps", setDefocusDir: "defocusDir", setDonutR: "targetDonutR", setRefocusAF: "refocusAF", setVoice: "voice", setBeeps: "beeps", setNinaHost: "ninaHost", setNinaPort: "ninaPort", setDonutExp: "donutExp", setFieldExp: "fieldExp", setGainNina: "gainNina",
     setCamAngle: "camAngle", setRotSign: "rotSign", setTiltScrews: "tiltScrews" };
   const TEXT_SETTINGS = new Set(["ninaHost", "gainNina", "camAngle"]);
   $("btnSettings").onclick = () => { for (const [id, k] of Object.entries(setMap)) $(id).value = S.settings[k]; $("dlgSettings").showModal(); };
@@ -1260,7 +1346,7 @@ if (typeof module !== "undefined") module.exports = Core;
     for (const [id, k] of Object.entries(setMap)) {
       if (TEXT_SETTINGS.has(k)) { S.settings[k] = $(id).value.trim(); continue; }
       const v = Number($(id).value);
-      if (isFinite(v) && (v > 0 || k === "rotSign" || k === "voice" || k === "beeps")) S.settings[k] = v;
+      if (isFinite(v) && (v > 0 || ["rotSign", "voice", "beeps", "autoAvg", "defocusDir", "refocusAF"].includes(k))) S.settings[k] = v;
     }
     store.set("settings", S.settings); $("dlgSettings").close();
     if (S.dir) startPolling(); if (S.demo) startDemo(true);
@@ -1355,6 +1441,16 @@ if (typeof module !== "undefined") module.exports = Core;
                         : `<span class="l3">Centred</span> <span class="muted">(${dist} px from centre)</span>`;
   }
   document.querySelector('nav button[data-tab="calibrate"]').addEventListener("click", () => { if (S.last) { drawDonut(S.last.res, "calDonutCanvas"); drawStarPosition(); } });
+  function renderShape(res) {
+    const el = $("shapeNote"), sh = (S.shapes || []).slice(-Math.max(6, S.hist.length));
+    const centred = res?.ok && Math.hypot(res.fieldPos[0] - 0.5, res.fieldPos[1] - 0.5) <= 0.1;
+    if (!centred || sh.length < 6) { el.style.display = "none"; return; }
+    const avg = (k) => [sh.reduce((a, s) => a + s[k][0], 0) / sh.length, sh.reduce((a, s) => a + s[k][1], 0) / sh.length];
+    const v = Core.shapeVerdict(avg("m2"), avg("m3"));
+    S.shapeLast = v;
+    if (!v.msgs.length) { el.style.display = "none"; return; }
+    el.style.display = ""; el.innerHTML = v.msgs.map((x) => `<div>${x.text}</div>`).join('<div style="height:8px"></div>');
+  }
   function drawHistory() {
     const cv = $("histCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -1382,8 +1478,12 @@ if (typeof module !== "undefined") module.exports = Core;
     S.last = { img, res, name };
     S.frames++;
     if (res.ok) {
+      if (!S.hist.length) { S.shapes = []; S.recent = S.recent || []; }
       S.hist.push([res.nx, res.ny]);
-      while (S.hist.length > S.settings.average) S.hist.shift();
+      S.recent = (S.recent || []).concat([[res.nx, res.ny]]).slice(-24);
+      S.shapes = (S.shapes || []).concat(res.shape ? [res.shape] : []).slice(-24);
+      const Nw = effN();
+      while (S.hist.length > Nw) S.hist.shift();
       const m = mean(S.hist);
       S.series.push({ v: Math.hypot(m[0], m[1]) });
     }
@@ -1393,6 +1493,16 @@ if (typeof module !== "undefined") module.exports = Core;
     return res;
   }
   S.handleFrame = handleFrame; // used by the self-tests
+  /* Frames to average: the user's minimum, raised automatically when the seeing makes
+     single readings jumpy, aiming for a ±0.5 % uncertainty on the averaged offset. */
+  function effN() {
+    const base = S.settings.average;
+    if (!S.settings.autoAvg || !S.recent || S.recent.length < 6) return base;
+    // scatter from the current averaging window when it's big enough (so a bolt turn
+    // doesn't look like bad seeing), otherwise from the most recent frames
+    const r = S.hist.length >= 6 ? S.hist : S.recent.slice(-12), m = mean(r), sd = std(r, m), sdMag = Math.hypot(sd[0], sd[1]);
+    return Math.max(base, Math.min(24, Math.ceil((sdMag / 0.005) ** 2)));
+  }
   const mean = (a) => [a.reduce((s, p) => s + p[0], 0) / a.length, a.reduce((s, p) => s + p[1], 0) / a.length];
   const std = (a, m) => [Math.sqrt(a.reduce((s, p) => s + (p[0] - m[0]) ** 2, 0) / a.length), Math.sqrt(a.reduce((s, p) => s + (p[1] - m[1]) ** 2, 0) / a.length)];
 
@@ -1400,7 +1510,7 @@ if (typeof module !== "undefined") module.exports = Core;
     const L = S.last, res = L?.res;
     drawDonut(res); drawHistory();
     if ($("tab-calibrate").classList.contains("active")) { drawDonut(res, "calDonutCanvas"); drawStarPosition(); }
-    const N = S.settings.average, n = S.hist.length;
+    const N = effN(), n = S.hist.length;
     const warns = [];
     if (res?.ok) {
       const [fx, fy] = res.fieldPos;
@@ -1412,7 +1522,8 @@ if (typeof module !== "undefined") module.exports = Core;
       if (res.outer.r > 160) warns.push("Donut is very large – defocus less for a sharper reading.");
     }
     $("warnings").textContent = warns.join(" ");
-    $("frameInfo").textContent = L ? `${L.name} · frame ${S.frames} · averaging ${n}/${N}` : "";
+    $("frameInfo").textContent = L ? `${L.name} · frame ${S.frames} · averaging ${n}/${N}${N > S.settings.average ? " (raised for the seeing)" : ""}` : "";
+    renderShape(res);
     if (!n) {
       $("bigNum").innerHTML = `–<small> %</small>`;
       $("verdict").textContent = res && !res.ok ? res.message : "Waiting for frames…";
@@ -1420,7 +1531,8 @@ if (typeof module !== "undefined") module.exports = Core;
       return;
     }
     const m = mean(S.hist), f = Math.hypot(m[0], m[1]), v = Core.verdict(f);
-    $("bigNum").innerHTML = `${pct(f)}<small> %</small>`;
+    const sdv = n > 1 ? std(S.hist, m) : [NaN, NaN], unc = Math.hypot(sdv[0], sdv[1]) / Math.sqrt(n);
+    $("bigNum").innerHTML = `${pct(f)}<small> %${n > 2 && isFinite(unc) ? ` ± ${(unc * 100).toFixed(1)}` : ""}</small>`;
     $("bigNum").className = "bignum l" + v.level;
     $("verdict").textContent = n < N ? `Settling… (${n}/${N} frames)` : v.text;
     $("verdict").className = "verdict " + (n < N ? "muted" : "l" + v.level);
@@ -1428,6 +1540,7 @@ if (typeof module !== "undefined") module.exports = Core;
     afterCollimate(f, n, N, null);
     if (n < Math.min(N, 3)) { adv.innerHTML = "Collecting frames – hold still…"; return; }
     if (f < 0.02) { adv.innerHTML = "<b>Collimation is excellent.</b> Run the <b>lock-screw check</b> below, then finish with the focused-field check."; announce("star", "Excellent. Leave it there."); return; }
+    if (n >= N && f < 2.5 * unc) { adv.innerHTML = `<b>Within the seeing noise.</b> The offset (${pct(f)} %) isn't clearly bigger than its uncertainty (± ${(unc * 100).toFixed(1)} %), so an adjustment now could make things worse. Keep watching; the app averages more frames when the seeing is poor.`; return; }
     if (!calReady()) { adv.innerHTML = "The shadow is off-centre (see the yellow arrow). Run <b>Calibrate bolts</b> once and I'll tell you exactly which bolt to turn and by how much."; return; }
     const rj = rotatedJ(S.cal);
     const p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
@@ -1476,7 +1589,7 @@ if (typeof module !== "undefined") module.exports = Core;
     S.pollTimer = setInterval(poll, S.settings.poll);
   }
   async function poll() {
-    if (S.scanning || !S.dir) return;
+    if (S.scanning || !S.dir || S.replaying) return;
     S.scanning = true;
     try {
       const found = [];
@@ -2528,7 +2641,7 @@ if (typeof module !== "undefined") module.exports = Core;
     X.api.timer = setInterval(apiPoll, Math.max(500, S.settings.poll));
   }
   async function apiPoll() {
-    if (!X.api.on || X.api.busy) return;
+    if (!X.api.on || X.api.busy || S.replaying) return;
     X.api.busy = true;
     try {
       const n = await apiCount();
@@ -2549,6 +2662,43 @@ if (typeof module !== "undefined") module.exports = Core;
   $("btnNinaTest").onclick = ninaTest;
   $("btnNinaLoop").onclick = ninaLoop;
 
+  // ------------------------------------------------------------------ replay saved frames (any browser)
+  X.replay = { files: [], i: 0, timer: null, paused: false };
+  function replayStart(fileList) {
+    const files = [...fileList].filter((f) => /\.(fits?|fts)$/i.test(f.name))
+      .sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
+    if (!files.length) { toast("No FITS files found in that selection."); return; }
+    replayStop(true);
+    if (S.demo) stopDemo();
+    Object.assign(X.replay, { files, i: 0, paused: false });
+    S.replaying = true; S.hist = []; S.series = []; S.frames = 0; S.loggedCycle = false;
+    $("replayBar").style.display = "inline-flex"; $("btnReplayPause").textContent = "Pause";
+    setStatus(`Replaying ${files.length} saved frames`, "demo");
+    replayStep();
+  }
+  async function replayStep() {
+    const R = X.replay;
+    if (!S.replaying || R.paused) return;
+    if (R.i >= R.files.length) { $("replayText").textContent = `Finished: ${R.files.length} frames`; S.replaying = false; setStatus("Replay finished", ""); return; }
+    const f = R.files[R.i++];
+    try { handleFrame(Core.parseFITS(await f.arrayBuffer()), f.name); } catch (err) { toast(`Skipped ${f.name}: ${err.message}`); }
+    $("replayText").textContent = `Frame ${R.i}/${R.files.length}`;
+    R.timer = setTimeout(replayStep, Number($("replaySpeed").value) + (S.fieldLive ? 300 : 0));
+  }
+  function replayStop(quiet) {
+    clearTimeout(X.replay.timer); S.replaying = false; X.replay.paused = false;
+    $("replayBar").style.display = "none";
+    if (!quiet) setStatus(S.dir ? `Watching ${S.dir.name}` : X.api.on ? "NINA API connected" : "Not connected", S.dir || X.api.on ? "live" : "");
+  }
+  $("fileReplay").onchange = (e) => { replayStart(e.target.files); e.target.value = ""; };
+  $("dirReplay").onchange = (e) => { replayStart(e.target.files); e.target.value = ""; };
+  $("btnReplayStop").onclick = () => replayStop();
+  $("btnReplayPause").onclick = () => {
+    const R = X.replay; R.paused = !R.paused;
+    $("btnReplayPause").textContent = R.paused ? "Resume" : "Pause";
+    if (!R.paused) replayStep();
+  };
+
   // ------------------------------------------------------------------ init
   function initExtras() {
     X.wiz.lock = makeWizard("lockWiz");
@@ -2562,6 +2712,400 @@ if (typeof module !== "undefined") module.exports = Core;
     }
   }
 
+  // ================================================================== FOCUSER (NINA Advanced API)
+  // Endpoints (Advanced API v2, base ninaURL):
+  //   GET /equipment/focuser/info            -> Response {Position, IsMoving, IsSettling, Connected, Temperature, ...}
+  //   GET /equipment/focuser/move?position=N -> absolute move, returns "Move started"
+  //   GET /equipment/focuser/auto-focus      -> starts NINA autofocus ("Autofocus started"); ?cancel=true cancels
+  //   GET /equipment/focuser/last-af         -> last AF report; Timestamp + CalculatedFocusPoint indicate a finished run
+  const FZ = (S.focus = {
+    pos: null, moving: false, focusPos: store.get("focusPos", null), ratio: store.get("focusStepsPerPx", null),
+    lastSeen: null, busy: false, watch: null,
+  });
+  const fset = (k, d) => (S.settings[k] != null && S.settings[k] !== "" ? S.settings[k] : d);
+  const fSteps = () => Math.max(1, Math.round(Number(fset("defocusSteps", 300))));
+  const fDir = () => (Number(fset("defocusDir", 1)) < 0 ? -1 : 1);
+  const fTargetR = () => Number(fset("targetDonutR", 40));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const focStatus = (html) => { const el = $("focStatus"); if (el) el.innerHTML = html; };
+
+  async function fApi(path, params) {
+    if (X.nina.mode !== "cors") {
+      await ninaTest();
+      if (X.nina.mode !== "cors") throw new Error("Focuser control needs to read NINA's replies, and this browser can't (cross-origin). Enable the Advanced API plugin's access-control / CORS option, or use the Test connection button for details.");
+    }
+    const r = await fetch(ninaURL(path, params), { cache: "no-store" });
+    const j = await r.json();
+    if (j.Success === false) throw new Error(j.Error || `NINA refused ${path}`);
+    return j.Response;
+  }
+  async function focInfo() {
+    const r = await fApi("/equipment/focuser/info");
+    if (!r || r.Connected === false) throw new Error("No focuser connected in NINA.");
+    FZ.pos = r.Position; FZ.moving = !!(r.IsMoving || r.IsSettling);
+    renderFocus();
+    return r;
+  }
+  async function focMoveTo(target) {
+    target = Math.round(target);
+    await fApi("/equipment/focuser/move", { position: target });
+    const t0 = Date.now();
+    await sleep(300);
+    while (Date.now() - t0 < 180000) {
+      const r = await focInfo();
+      if (!r.IsMoving && !r.IsSettling) {
+        if (Math.abs(r.Position - target) > Math.max(2, 0.01 * Math.abs(target))) focStatus(`<span class="warn">Focuser stopped at ${r.Position}, asked for ${target}.</span>`);
+        return r.Position;
+      }
+      focStatus(`Moving… ${r.Position} → ${target}`);
+      await sleep(400);
+    }
+    throw new Error("The focuser move timed out.");
+  }
+  function rememberFocus(p) { FZ.focusPos = p; store.set("focusPos", p); }
+
+  async function focDefocus(steps = fSteps()) {
+    const r = await focInfo();
+    // only treat the current position as "in focus" if we're not already defocused from a remembered focus
+    if (FZ.focusPos == null || Math.abs(r.Position - FZ.focusPos) < steps / 4) rememberFocus(r.Position);
+    const target = FZ.focusPos + fDir() * steps;
+    focStatus(`Defocusing ${steps} steps…`);
+    await focMoveTo(target);
+    S.hist = []; S.loggedCycle = false; FZ.lastSeen = null;
+    focStatus(`Defocused to ${target} (focus remembered at ${FZ.focusPos}). Wait for a frame to check the donut size.`);
+    announce("focus", "Defocused. Waiting for a donut.");
+    return target;
+  }
+  async function focReturn(runAF = Number(fset("refocusAF", 0)) === 1) {
+    if (FZ.focusPos == null) throw new Error("No in-focus position remembered yet – use Defocus first, or focus manually.");
+    focStatus("Returning to focus…");
+    await focMoveTo(FZ.focusPos);
+    S.hist = [];
+    if (!runAF) { focStatus(`Back at the remembered focus (${FZ.focusPos}).`); return FZ.focusPos; }
+    let before = null;
+    try { before = (await fApi("/equipment/focuser/last-af"))?.Timestamp ?? null; } catch { /* no previous AF */ }
+    await fApi("/equipment/focuser/auto-focus");
+    focStatus("NINA autofocus running…");
+    const t0 = Date.now();
+    while (Date.now() - t0 < 15 * 60000) {
+      await sleep(3000);
+      try {
+        const af = await fApi("/equipment/focuser/last-af");
+        if (af && af.Timestamp && af.Timestamp !== before) {
+          const info = await focInfo();
+          rememberFocus(info.Position);
+          focStatus(`Autofocus finished – new focus ${info.Position}.`);
+          return info.Position;
+        }
+      } catch { /* report not ready yet */ }
+    }
+    throw new Error("Autofocus didn't report a result within 15 minutes.");
+  }
+
+  // --- donut-size suggestion: radius grows roughly in proportion to the defocus distance
+  function donutCheck() {
+    const L = S.last, r = L?.res?.outer?.r;
+    if (!L || L === FZ.lastSeen) return null;
+    FZ.lastSeen = L;
+    if (!r || FZ.pos == null || FZ.focusPos == null) return null;
+    const d = Math.abs(FZ.pos - FZ.focusPos);
+    if (d < 5 || r < 6) return null;
+    const ratio = d / r; // steps per pixel of radius
+    FZ.ratio = FZ.ratio ? 0.6 * FZ.ratio + 0.4 * ratio : ratio;
+    store.set("focusStepsPerPx", FZ.ratio);
+    renderFocus();
+    return { r, d };
+  }
+  function suggestion() {
+    const r = S.last?.res?.outer?.r, T = fTargetR();
+    if (!r || !FZ.ratio || FZ.focusPos == null) return null;
+    if (r >= T - 10 && r <= T + 10) return { ok: true, r };
+    return { ok: false, r, steps: Math.max(10, Math.round(T * FZ.ratio)) };
+  }
+  async function applySuggestion() {
+    const s = suggestion();
+    if (!s || s.ok) return s;
+    S.settings.defocusSteps = s.steps; store.set("settings", S.settings);
+    await focMoveTo(FZ.focusPos + fDir() * s.steps);
+    S.hist = []; FZ.lastSeen = null;
+    focStatus(`Defocus changed to ${s.steps} steps (aiming for a ${fTargetR()} px radius donut).`);
+    return s;
+  }
+  const waitFreshFrame = async (ms = 60000) => {
+    const start = S.frames, t0 = Date.now();
+    while (Date.now() - t0 < ms) { if (S.frames > start && S.last?.res?.outer) return S.last; await sleep(300); }
+    throw new Error("No new frame arrived – is NINA taking exposures (Start exposures, or a snapshot loop)?");
+  };
+
+  function renderFocus() {
+    if (!$("focPos")) return;
+    $("focPos").textContent = FZ.pos == null ? "–" : String(FZ.pos);
+    $("focFocusPos").textContent = FZ.focusPos == null ? "not set" : String(FZ.focusPos);
+    const s = suggestion();
+    $("focSuggest").innerHTML = !s ? "" : s.ok ? `<span class="l3">Donut size is good</span> (radius ${s.r.toFixed(0)} px).`
+      : `<span class="warn">Donut radius ${s.r.toFixed(0)} px</span> – aim for about ${fTargetR()} px. Suggested defocus: <b>${s.steps} steps</b>.`;
+    $("btnFocAdjust").disabled = !s || s.ok;
+  }
+  const guard = (fn) => async () => {
+    if (FZ.busy) return;
+    FZ.busy = true;
+    try { await fn(); } catch (err) { focStatus(`<span class="warn">${err.message}</span>`); }
+    finally { FZ.busy = false; renderFocus(); }
+  };
+
+  function focSequence() {
+    const W = X.wiz.focus;
+    W.start([
+      { label: "Defocus", button: "Defocus", text: "Centre a bright star while <b>in focus</b>, keep NINA taking exposures, then click <b>Defocus</b>. The current position is remembered as focus.",
+        run: async () => { await focDefocus(); } },
+      { label: "Check donut size", button: "Check", text: "Waiting for a donut. Click <b>Check</b>; the app will adjust the defocus once if the donut is too small or too big.",
+        run: async (c, W2) => {
+          W2.progress(0.3, "Waiting for a frame…"); await waitFreshFrame(); donutCheck();
+          const s = suggestion();
+          if (s && !s.ok) { W2.progress(0.6, "Adjusting defocus…"); await applySuggestion(); await waitFreshFrame(); donutCheck(); }
+          W2.progress(1, "");
+        } },
+      { label: "Collimate", button: "I've finished collimating", text: "Go to the <b>Collimate</b> tab and follow the bolt instructions until it reads <b>Excellent</b> (under 2 %). Then come back and click the button.",
+        run: async () => {
+          const N = S.settings.average, n = S.hist.length;
+          if (n < Math.min(N, 3)) throw new Error("Not enough settled frames yet – let the average fill up first.");
+          const f = Math.hypot(...mean(S.hist));
+          if (f >= 0.02) throw new Error(`Not there yet: the shadow is ${(f * 100).toFixed(1)} % off-centre. Keep collimating (or click again once it's green).`);
+        } },
+      { label: "Refocus", button: "Refocus", text: `Click <b>Refocus</b> to go back to the remembered focus${Number(fset("refocusAF", 0)) === 1 ? " and run NINA's autofocus" : ""}.`,
+        run: async () => { await focReturn(); } },
+      { label: "Focused-field check", button: "Start field check", text: "Set NINA's exposure for a star-rich field (10–30 s) and click <b>Start field check</b>. This switches on Live mode in the Field check tab.",
+        run: async () => {
+          if (!S.fieldLive && $("btnFieldLive")) $("btnFieldLive").click();
+          const nav = document.querySelector('nav button[data-tab="field"]'); if (nav) nav.click();
+        } },
+    ], () => {
+      logHistory({ type: "cal", what: "Focus sequence: defocus → collimate → refocus completed" });
+      announce("focus", "Back in focus. Field check is live.");
+      return "<b>Done.</b> You're back in focus and the focused-field check is running.";
+    });
+  }
+
+  function initFocuser() {
+    if (!$("focusCard")) return;
+    X.wiz.focus = makeWizard("focWiz");
+    $("btnFocRead").onclick = guard(async () => { const r = await focInfo(); focStatus(`Focuser: ${r.DisplayName || r.Name || "connected"}, position ${r.Position}${isFinite(r.Temperature) ? `, ${Number(r.Temperature).toFixed(1)} °C` : ""}.`); });
+    $("btnFocDefocus").onclick = guard(() => focDefocus());
+    $("btnFocReturn").onclick = guard(() => focReturn());
+    $("btnFocAdjust").onclick = guard(applySuggestion);
+    $("btnFocSetHere").onclick = guard(async () => { const r = await focInfo(); rememberFocus(r.Position); focStatus(`Focus position set to ${r.Position}.`); });
+    $("btnFocSeq").onclick = () => { if (X.wiz.focus.active) return; focSequence(); };
+    FZ.watch = setInterval(() => { if (donutCheck()) renderFocus(); }, 1000);
+    renderFocus();
+  }
+
+  // ================================================================== MOUNT RECENTRING
+  /* Keeps the (defocused) star centred by nudging the mount through NINA's Advanced API
+     websocket "Move mount axis" channel - no plate solving, so it works on a donut.
+
+     Documented API (Advanced API websockets, PUBLISH /mount on ws://<host>:<port>/v2):
+       message {"direction": "east"|"west"|"north"|"south", "rate": <number>}
+       the command must be resent about every second; the server stops the axis by itself
+       if no command arrives for two seconds.
+     The rate's units are not documented, so the app never assumes them: it calibrates the
+     pixel response of a fixed-length pulse per unit of rate, and scales the rate to move
+     a given number of pixels. */
+  const MOUNT_DEFAULTS = { mountRate: 0.02, mountMaxRate: 0.1, mountPulseMs: 1000, mountSettleMs: 2500, mountFrames: 2 };
+  for (const [k, v] of Object.entries(MOUNT_DEFAULTS)) if (S.settings[k] == null) S.settings[k] = v;
+  const M = (S.mount = {
+    cal: store.get("calMount", null), busy: false, abort: false, auto: false, autoTimer: null, lastAuto: 0, ws: null,
+  });
+  const mountReady = () => !!(M.cal && M.cal.J && M.cal.J.flat().every(isFinite));
+  const mStatus = (html) => { const el = $("mountStatus"); if (el) el.innerHTML = html; };
+  // sleep() is shared with focuser.js (same scope)
+
+  function mountWsURL() { return `ws://${S.settings.ninaHost || "localhost"}:${S.settings.ninaPort || 1888}/v2/mount`; }
+  function mountSocket() {
+    if (M.ws && M.ws.readyState === WebSocket.OPEN) return Promise.resolve(M.ws);
+    return new Promise((resolve, reject) => {
+      let ws;
+      try { ws = new WebSocket(mountWsURL()); } catch (err) { reject(err); return; }
+      const t = setTimeout(() => { try { ws.close(); } catch { /* ignore */ } reject(new Error("NINA's websocket didn't answer. Is the Advanced API plugin running?")); }, 4000);
+      ws.onopen = () => { clearTimeout(t); M.ws = ws; resolve(ws); };
+      ws.onerror = () => { clearTimeout(t); reject(new Error(`Couldn't open ${mountWsURL()} – is the Advanced API plugin running with its websockets enabled?`)); };
+      ws.onclose = () => { if (M.ws === ws) M.ws = null; };
+    });
+  }
+
+  /* One nudge on one axis. amount > 0 = east (RA) / north (Dec), < 0 = west / south.
+     The pulse has a fixed timing pattern; only the rate changes, so the motion is
+     proportional to |amount| whatever the server's overrun after the last command. */
+  async function pulse(axis, amount) {
+    if (!amount) return;
+    const rate = Math.min(Math.abs(amount), S.settings.mountMaxRate);
+    const direction = axis === "ra" ? (amount > 0 ? "east" : "west") : amount > 0 ? "north" : "south";
+    const ws = await mountSocket();
+    const msg = JSON.stringify({ direction, rate });
+    const end = Date.now() + S.settings.mountPulseMs;
+    while (Date.now() < end) {
+      if (M.abort) break;
+      ws.send(msg);
+      await sleep(Math.min(400, Math.max(50, end - Date.now())));
+    }
+    // ASCOM MoveAxis treats rate 0 as "stop"; harmless if the plugin ignores it, since
+    // the server also stops on its own once commands stop arriving.
+    try { ws.send(JSON.stringify({ direction, rate: 0 })); } catch { /* socket gone */ }
+  }
+
+  // wait until `n` new frames have arrived, then return the star centre from the latest one
+  async function freshStar(n = S.settings.mountFrames, timeoutMs = 120000) {
+    const start = S.frames, t0 = Date.now();
+    while (S.frames < start + n) {
+      if (M.abort) throw new Error("Stopped.");
+      if (Date.now() - t0 > timeoutMs) throw new Error("No new frames arrived – keep NINA taking exposures (or press Start exposures).");
+      await sleep(150);
+    }
+    const o = S.last?.res?.outer;
+    if (!o) throw new Error("Lost the star – it may have left the frame. Recentre by hand, then try again.");
+    return [o.cx, o.cy];
+  }
+  async function settleAndMeasure(k = 2) {
+    await sleep(S.settings.mountSettleMs);
+    const pts = [];
+    for (let i = 0; i < k; i++) pts.push(await freshStar(i === 0 ? S.settings.mountFrames : 1));
+    return mean(pts);
+  }
+
+  function currentPier() {
+    const h = S.last?.img?.hdr;
+    return h ? Core.headerInfo(h).pier : null;
+  }
+  // calibration adjusted for camera rotation (shared helper) and meridian flips
+  function mountJ() {
+    const r = rotatedJ(M.cal), pier = currentPier();
+    if (M.cal.pier && pier && pier !== M.cal.pier) return { J: r.J.map((row) => row.map((v) => -v)), note: (r.note + " Flipped for the other side of the pier.").trim() };
+    return r;
+  }
+
+  async function calibrateMount() {
+    if (M.busy) return;
+    if (!S.last?.res?.outer) { toast("Need a star in view first – start exposures and centre a star."); return; }
+    if (!confirm("The app will nudge the mount a little east/west and north/south and watch the star move.\n\nMake sure nothing can snag (cables, dew heater straps), then press OK.")) return;
+    M.busy = true; M.abort = false; setMountButtons();
+    const rate = S.settings.mountRate, J = [[NaN, NaN], [NaN, NaN]];
+    try {
+      await mountSocket();
+      mStatus("Measuring starting position…");
+      let base = await settleAndMeasure();
+      for (const [col, axis, label] of [[0, "ra", "east"], [1, "dec", "north"]]) {
+        mStatus(`Nudging ${label}…`);
+        await pulse(axis, rate);
+        const moved = await settleAndMeasure();
+        J[0][col] = (moved[0] - base[0]) / rate; J[1][col] = (moved[1] - base[1]) / rate;
+        const px = Math.hypot(moved[0] - base[0], moved[1] - base[1]);
+        if (px < 3) throw new Error(`The star barely moved (${px.toFixed(1)} px) for a ${label} nudge. Increase "Nudge rate" in Settings and calibrate again.`);
+        if (px > 0.3 * Math.hypot(S.last.img.w, S.last.img.h)) throw new Error(`The star moved ${px.toFixed(0)} px for one nudge – far too much. Reduce "Nudge rate" in Settings.`);
+        mStatus(`Nudging back ${label === "east" ? "west" : "south"}…`);
+        await pulse(axis, -rate);
+        base = await settleAndMeasure();
+      }
+      const det = J[0][0] * J[1][1] - J[0][1] * J[1][0];
+      if (Math.abs(det) < 1e-9 * Math.hypot(...J.flat()) ** 2) throw new Error("RA and Dec nudges moved the star in the same direction – calibration unusable. Try again.");
+      M.cal = { J, rate, date: Date.now(), rot: currentRotation(), pier: currentPier() };
+      store.set("calMount", M.cal);
+      logHistory({ type: "cal", what: "Mount nudges" });
+      const pxPer = (c) => Math.hypot(J[0][c], J[1][c]) * rate;
+      mStatus(`<span class="l3">Mount calibrated.</span> One nudge moves the star ${pxPer(0).toFixed(0)} px (RA) / ${pxPer(1).toFixed(0)} px (Dec).`);
+    } catch (err) { mStatus(`<span class="warn">Calibration stopped:</span> ${err.message}`); }
+    M.busy = false; M.abort = false; setMountButtons();
+  }
+
+  const offCentre = () => {
+    const o = S.last?.res?.outer, im = S.last?.img;
+    if (!o || !im) return null;
+    const d = [im.w / 2 - o.cx, im.h / 2 - o.cy];
+    return { d, frac: Math.hypot(d[0] / im.w, d[1] / im.h) };
+  };
+
+  async function recentre(auto = false) {
+    if (M.busy) return false;
+    if (!mountReady()) { if (!auto) toast("Calibrate the mount nudges first."); return false; }
+    const first = offCentre();
+    if (!first) { if (!auto) toast("No star in view."); return false; }
+    M.busy = true; M.abort = false; setMountButtons();
+    let ok = false;
+    try {
+      await mountSocket();
+      for (let it = 1; it <= 3; it++) {
+        const oc = offCentre();
+        if (!oc) throw new Error("Lost the star.");
+        if (oc.frac < 0.02) { ok = true; break; }
+        const { J } = mountJ(), det = J[0][0] * J[1][1] - J[0][1] * J[1][0];
+        // amounts (in rate units) that move the star by d: J u = d
+        let u = [(J[1][1] * oc.d[0] - J[0][1] * oc.d[1]) / det, (-J[1][0] * oc.d[0] + J[0][0] * oc.d[1]) / det];
+        // safety: never ask for more than a quarter of the frame diagonal in one step
+        const im = S.last.img, maxPx = 0.25 * Math.hypot(im.w, im.h), px = Math.hypot(oc.d[0], oc.d[1]);
+        if (px > maxPx) u = u.map((v) => (v * maxPx) / px);
+        mStatus(`${auto ? "Auto-recentring" : "Recentring"} (step ${it}/3): star is ${Math.round(px)} px off centre…`);
+        await pulse("ra", u[0]);
+        await pulse("dec", u[1]);
+        await sleep(S.settings.mountSettleMs);
+        await freshStar();
+        const after = offCentre();
+        if (after && after.frac < 0.05) { ok = true; break; }
+      }
+      const fin = offCentre();
+      mStatus(ok || (fin && fin.frac < 0.1)
+        ? `<span class="l3">Centred</span> (${fin ? Math.round(Math.hypot(...fin.d)) : "?"} px from centre).`
+        : `<span class="warn">Couldn't centre in 3 steps.</span> Recalibrate the mount nudges (or check for backlash / a mount that ignores small rates).`);
+      ok = !!(fin && fin.frac < 0.1);
+    } catch (err) {
+      mStatus(`<span class="warn">Recentring stopped:</span> ${err.message}`);
+      if (auto) setAuto(false);
+    }
+    M.busy = false; M.abort = false; setMountButtons();
+    return ok;
+  }
+
+  function setAuto(on) {
+    M.auto = on;
+    clearInterval(M.autoTimer);
+    if (on) {
+      M.autoTimer = setInterval(() => {
+        if (M.busy || S.collector || S.fieldLive || !mountReady()) return;
+        const oc = offCentre();
+        if (oc && oc.frac > 0.1 && Date.now() - M.lastAuto > 10000) { M.lastAuto = Date.now(); recentre(true); }
+      }, 1000);
+    }
+    setMountButtons();
+  }
+  function setMountButtons() {
+    const b = (id) => $(id);
+    if (!b("btnMountCal")) return;
+    b("btnMountCal").disabled = M.busy; b("btnMountRecentre").disabled = M.busy || !mountReady();
+    b("btnMountStop").style.display = M.busy ? "" : "none";
+    b("btnMountAuto").textContent = M.auto ? "Auto-recentre: ON" : "Auto-recentre: off";
+    b("btnMountAuto").classList.toggle("primary", M.auto);
+    b("btnMountAuto").disabled = !mountReady();
+  }
+
+  function initMount() {
+    if (!$("btnMountCal")) return; // markup not present
+    $("btnMountCal").onclick = calibrateMount;
+    $("btnMountRecentre").onclick = () => recentre(false);
+    $("btnMountStop").onclick = () => { M.abort = true; setAuto(false); mStatus("Stopping…"); };
+    $("btnMountAuto").onclick = () => {
+      if (!M.auto && !confirm("Auto-recentre will nudge the mount by itself whenever the star drifts more than 10 % off centre (never during a calibration measurement). Turn it on?")) return;
+      setAuto(!M.auto);
+    };
+    // settings rows (kept out of app.js's setMap)
+    const ids = { setMountRate: "mountRate", setMountMaxRate: "mountMaxRate", setMountPulse: "mountPulseMs", setMountSettle: "mountSettleMs" };
+    $("btnSettings").addEventListener("click", () => { for (const [id, k] of Object.entries(ids)) if ($(id)) $(id).value = S.settings[k]; });
+    $("btnSetSave").addEventListener("click", () => {
+      for (const [id, k] of Object.entries(ids)) { const v = Number($(id)?.value); if (isFinite(v) && v > 0) S.settings[k] = v; }
+      if (S.settings.mountRate > S.settings.mountMaxRate) S.settings.mountMaxRate = S.settings.mountRate;
+      store.set("settings", S.settings);
+    });
+    mStatus(mountReady() ? `Mount calibrated ${new Date(M.cal.date).toLocaleDateString()}.` : "Not calibrated yet. Needs NINA's Advanced API plugin and a mount connected in NINA.");
+    setMountButtons();
+  }
+  window.Mount = { M, recentre, calibrateMount, setAuto, pulse };
+
   // drag & drop
   function dropZone(id, handler) {
     const z = $(id);
@@ -2573,7 +3117,7 @@ if (typeof module !== "undefined") module.exports = Core;
   dropZone("dropSec", (f) => dayFromFile(f));
 
   // ------------------------------------------------------------------ init
-  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras();
+  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount();
   window.addEventListener("resize", () => {});
 })();
 

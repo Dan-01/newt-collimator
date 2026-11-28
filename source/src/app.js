@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const BOLTS = ["A", "B", "C"];
   const DEFAULTS = { average: 8, gain: 0.7, turn: 0.125, saturation: 65535, arrow: 8, scale: 1.16, depth: 3, poll: 1000,
-    voice: 1, beeps: 1, ninaHost: "localhost", ninaPort: 1888, donutExp: 2, fieldExp: 15, gainNina: "", camAngle: "", rotSign: 1, tiltScrews: 3 };
+    autoAvg: 1, voice: 1, beeps: 1, defocusSteps: 300, defocusDir: 1, targetDonutR: 40, refocusAF: 0, ninaHost: "localhost", ninaPort: 1888, donutExp: 2, fieldExp: 15, gainNina: "", camAngle: "", rotSign: 1, tiltScrews: 3 };
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem("collim." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -48,7 +48,7 @@
 
   // settings
   const setMap = { setAverage: "average", setGain: "gain", setTurn: "turn", setSat: "saturation", setArrow: "arrow", setScale: "scale", setDepth: "depth", setPoll: "poll",
-    setVoice: "voice", setBeeps: "beeps", setNinaHost: "ninaHost", setNinaPort: "ninaPort", setDonutExp: "donutExp", setFieldExp: "fieldExp", setGainNina: "gainNina",
+    setAutoAvg: "autoAvg", setDefocusSteps: "defocusSteps", setDefocusDir: "defocusDir", setDonutR: "targetDonutR", setRefocusAF: "refocusAF", setVoice: "voice", setBeeps: "beeps", setNinaHost: "ninaHost", setNinaPort: "ninaPort", setDonutExp: "donutExp", setFieldExp: "fieldExp", setGainNina: "gainNina",
     setCamAngle: "camAngle", setRotSign: "rotSign", setTiltScrews: "tiltScrews" };
   const TEXT_SETTINGS = new Set(["ninaHost", "gainNina", "camAngle"]);
   $("btnSettings").onclick = () => { for (const [id, k] of Object.entries(setMap)) $(id).value = S.settings[k]; $("dlgSettings").showModal(); };
@@ -57,7 +57,7 @@
     for (const [id, k] of Object.entries(setMap)) {
       if (TEXT_SETTINGS.has(k)) { S.settings[k] = $(id).value.trim(); continue; }
       const v = Number($(id).value);
-      if (isFinite(v) && (v > 0 || k === "rotSign" || k === "voice" || k === "beeps")) S.settings[k] = v;
+      if (isFinite(v) && (v > 0 || ["rotSign", "voice", "beeps", "autoAvg", "defocusDir", "refocusAF"].includes(k))) S.settings[k] = v;
     }
     store.set("settings", S.settings); $("dlgSettings").close();
     if (S.dir) startPolling(); if (S.demo) startDemo(true);
@@ -152,6 +152,16 @@
                         : `<span class="l3">Centred</span> <span class="muted">(${dist} px from centre)</span>`;
   }
   document.querySelector('nav button[data-tab="calibrate"]').addEventListener("click", () => { if (S.last) { drawDonut(S.last.res, "calDonutCanvas"); drawStarPosition(); } });
+  function renderShape(res) {
+    const el = $("shapeNote"), sh = (S.shapes || []).slice(-Math.max(6, S.hist.length));
+    const centred = res?.ok && Math.hypot(res.fieldPos[0] - 0.5, res.fieldPos[1] - 0.5) <= 0.1;
+    if (!centred || sh.length < 6) { el.style.display = "none"; return; }
+    const avg = (k) => [sh.reduce((a, s) => a + s[k][0], 0) / sh.length, sh.reduce((a, s) => a + s[k][1], 0) / sh.length];
+    const v = Core.shapeVerdict(avg("m2"), avg("m3"));
+    S.shapeLast = v;
+    if (!v.msgs.length) { el.style.display = "none"; return; }
+    el.style.display = ""; el.innerHTML = v.msgs.map((x) => `<div>${x.text}</div>`).join('<div style="height:8px"></div>');
+  }
   function drawHistory() {
     const cv = $("histCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -179,8 +189,12 @@
     S.last = { img, res, name };
     S.frames++;
     if (res.ok) {
+      if (!S.hist.length) { S.shapes = []; S.recent = S.recent || []; }
       S.hist.push([res.nx, res.ny]);
-      while (S.hist.length > S.settings.average) S.hist.shift();
+      S.recent = (S.recent || []).concat([[res.nx, res.ny]]).slice(-24);
+      S.shapes = (S.shapes || []).concat(res.shape ? [res.shape] : []).slice(-24);
+      const Nw = effN();
+      while (S.hist.length > Nw) S.hist.shift();
       const m = mean(S.hist);
       S.series.push({ v: Math.hypot(m[0], m[1]) });
     }
@@ -190,6 +204,16 @@
     return res;
   }
   S.handleFrame = handleFrame; // used by the self-tests
+  /* Frames to average: the user's minimum, raised automatically when the seeing makes
+     single readings jumpy, aiming for a ±0.5 % uncertainty on the averaged offset. */
+  function effN() {
+    const base = S.settings.average;
+    if (!S.settings.autoAvg || !S.recent || S.recent.length < 6) return base;
+    // scatter from the current averaging window when it's big enough (so a bolt turn
+    // doesn't look like bad seeing), otherwise from the most recent frames
+    const r = S.hist.length >= 6 ? S.hist : S.recent.slice(-12), m = mean(r), sd = std(r, m), sdMag = Math.hypot(sd[0], sd[1]);
+    return Math.max(base, Math.min(24, Math.ceil((sdMag / 0.005) ** 2)));
+  }
   const mean = (a) => [a.reduce((s, p) => s + p[0], 0) / a.length, a.reduce((s, p) => s + p[1], 0) / a.length];
   const std = (a, m) => [Math.sqrt(a.reduce((s, p) => s + (p[0] - m[0]) ** 2, 0) / a.length), Math.sqrt(a.reduce((s, p) => s + (p[1] - m[1]) ** 2, 0) / a.length)];
 
@@ -197,7 +221,7 @@
     const L = S.last, res = L?.res;
     drawDonut(res); drawHistory();
     if ($("tab-calibrate").classList.contains("active")) { drawDonut(res, "calDonutCanvas"); drawStarPosition(); }
-    const N = S.settings.average, n = S.hist.length;
+    const N = effN(), n = S.hist.length;
     const warns = [];
     if (res?.ok) {
       const [fx, fy] = res.fieldPos;
@@ -209,7 +233,8 @@
       if (res.outer.r > 160) warns.push("Donut is very large – defocus less for a sharper reading.");
     }
     $("warnings").textContent = warns.join(" ");
-    $("frameInfo").textContent = L ? `${L.name} · frame ${S.frames} · averaging ${n}/${N}` : "";
+    $("frameInfo").textContent = L ? `${L.name} · frame ${S.frames} · averaging ${n}/${N}${N > S.settings.average ? " (raised for the seeing)" : ""}` : "";
+    renderShape(res);
     if (!n) {
       $("bigNum").innerHTML = `–<small> %</small>`;
       $("verdict").textContent = res && !res.ok ? res.message : "Waiting for frames…";
@@ -217,7 +242,8 @@
       return;
     }
     const m = mean(S.hist), f = Math.hypot(m[0], m[1]), v = Core.verdict(f);
-    $("bigNum").innerHTML = `${pct(f)}<small> %</small>`;
+    const sdv = n > 1 ? std(S.hist, m) : [NaN, NaN], unc = Math.hypot(sdv[0], sdv[1]) / Math.sqrt(n);
+    $("bigNum").innerHTML = `${pct(f)}<small> %${n > 2 && isFinite(unc) ? ` ± ${(unc * 100).toFixed(1)}` : ""}</small>`;
     $("bigNum").className = "bignum l" + v.level;
     $("verdict").textContent = n < N ? `Settling… (${n}/${N} frames)` : v.text;
     $("verdict").className = "verdict " + (n < N ? "muted" : "l" + v.level);
@@ -225,6 +251,7 @@
     afterCollimate(f, n, N, null);
     if (n < Math.min(N, 3)) { adv.innerHTML = "Collecting frames – hold still…"; return; }
     if (f < 0.02) { adv.innerHTML = "<b>Collimation is excellent.</b> Run the <b>lock-screw check</b> below, then finish with the focused-field check."; announce("star", "Excellent. Leave it there."); return; }
+    if (n >= N && f < 2.5 * unc) { adv.innerHTML = `<b>Within the seeing noise.</b> The offset (${pct(f)} %) isn't clearly bigger than its uncertainty (± ${(unc * 100).toFixed(1)} %), so an adjustment now could make things worse. Keep watching; the app averages more frames when the seeing is poor.`; return; }
     if (!calReady()) { adv.innerHTML = "The shadow is off-centre (see the yellow arrow). Run <b>Calibrate bolts</b> once and I'll tell you exactly which bolt to turn and by how much."; return; }
     const rj = rotatedJ(S.cal);
     const p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
@@ -273,7 +300,7 @@
     S.pollTimer = setInterval(poll, S.settings.poll);
   }
   async function poll() {
-    if (S.scanning || !S.dir) return;
+    if (S.scanning || !S.dir || S.replaying) return;
     S.scanning = true;
     try {
       const found = [];
@@ -524,6 +551,6 @@
   dropZone("dropSec", (f) => dayFromFile(f));
 
   // ------------------------------------------------------------------ init
-  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras();
+  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount();
   window.addEventListener("resize", () => {});
 })();

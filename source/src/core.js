@@ -236,6 +236,39 @@ const Core = (() => {
     return { cx: sx / Math.max(n, 1), cy: sy / Math.max(n, 1), r: Math.sqrt(n / Math.PI) };
   }
 
+  /* Edge shape of the defocused disc: radius r(θ) of the boundary around the fitted
+     centre, expanded in harmonics. m=2 → oval (astigmatism, or seeing/off-axis),
+     m=3 → triangular (pinched optics: mirror clips too tight). Returned as complex
+     coefficients relative to the mean radius, so frames can be vector-averaged:
+     real aberrations keep their orientation, seeing wobble averages away. */
+  function edgeHarmonics(mask, w, h, c) {
+    const er = erode(mask, w, h, 1), bins = 72, sum = new Float64Array(bins), cnt = new Float64Array(bins);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        if (!mask[p] || er[p]) continue;
+        const dx = x - c.cx, dy = y - c.cy, k = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * bins) % bins;
+        sum[k] += Math.hypot(dx, dy); cnt[k]++;
+      }
+    const rs = [], th = [];
+    for (let k = 0; k < bins; k++) if (cnt[k]) { rs.push(sum[k] / cnt[k]); th.push(((k + 0.5) / bins) * 2 * Math.PI - Math.PI); }
+    if (rs.length < bins * 0.7) return null;
+    const r0 = rs.reduce((a, b) => a + b, 0) / rs.length, out = {};
+    for (const m of [2, 3]) {
+      let a = 0, b = 0;
+      for (let i = 0; i < rs.length; i++) { a += rs[i] * Math.cos(m * th[i]); b += rs[i] * Math.sin(m * th[i]); }
+      out["m" + m] = [(2 * a) / rs.length / r0, (2 * b) / rs.length / r0];
+    }
+    return out;
+  }
+  function shapeVerdict(m2, m3) {
+    // m2, m3: averaged complex coefficients; amplitudes are fractions of the radius
+    const a2 = Math.hypot(...m2), a3 = Math.hypot(...m3), msgs = [];
+    if (a3 > 0.025) msgs.push({ level: a3 > 0.05 ? 0 : 1, text: `Donut looks triangular (${(a3 * 100).toFixed(1)} %): classic sign of pinched optics. The primary's mirror clips are probably too tight; back them off until they just touch the mirror. Bolt adjustments can't fix this.` });
+    if (a2 > 0.035) msgs.push({ level: a2 > 0.07 ? 0 : 1, text: `Donut looks oval (${(a2 * 100).toFixed(1)} %): astigmatism or a strained mirror, or the star isn't centred. If it persists with the star centred and a steady sky, check the mirror clips and that the primary isn't pinched in its cell.` });
+    return { a2, a3, msgs };
+  }
+
   // ------------------------------------------------------------------ donut
   function analyseDonut(img, opt = {}) {
     const level = opt.level ?? 0.25, minR = opt.minRadius ?? 8, sat = opt.saturation ?? 65535;
@@ -288,6 +321,7 @@ const Core = (() => {
     const ci = Math.round(o.cy) * cw + Math.round(o.cx);
     if (!disc[ci]) return { ...base2, message: "Shadow breaks through the disc - collimation is far out; use the Cheshire/laser first." };
     const s = maskCircle(shadow, cw, ch);
+    const shape = edgeHarmonics(disc, cw, ch, o);
     let sw = 0, swx = 0, swy = 0;
     for (let y = 0; y < ch; y++)
       for (let x = 0; x < cw; x++) {
@@ -305,7 +339,7 @@ const Core = (() => {
       nx: dx / o.r, ny: dy / o.r,
       offsetFrac: Math.hypot(dx, dy) / o.r,
       ringDx: sw ? swx / sw : NaN, ringDy: sw ? swy / sw : NaN,
-      peak, saturated,
+      peak, saturated, shape,
       fieldPos: [(o.cx + x0) / w, (o.cy + y0) / h],
     };
   }
@@ -649,7 +683,8 @@ const Core = (() => {
     const sx = cx + off[0], sy = cy + off[1];
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const inD = Math.hypot(x - cx, y - cy) <= R, inS = Math.hypot(x - sx, y - sy) <= R * rf;
+        const ang = Math.atan2(y - cy, x - cx), Re = R * (1 + (o.oval ?? 0) * Math.cos(2 * (ang - (o.ovalAngle ?? 0))) + (o.tri ?? 0) * Math.cos(3 * (ang - (o.triAngle ?? 0))));
+        const inD = Math.hypot(x - cx, y - cy) <= Re, inS = Math.hypot(x - sx, y - sy) <= R * rf;
         const vane = Math.abs(x - sx) < 1 || Math.abs(y - sy) < 1;
         pupil[y * w + x] = inD && !inS && !vane ? 1 : 0;
       }
@@ -740,7 +775,7 @@ const Core = (() => {
   }
 
   return {
-    headerInfo, rotateJ, spokenTurn, fitComa, fitTilt, lstsq,
+    headerInfo, rotateJ, shapeVerdict, spokenTurn, fitComa, fitTilt, lstsq,
     synthFocuser,
     parseFITS, sampleStats, percentileOf, blur, bin, analyseDonut, verdict, prescribe, fmtTurn,
     measureStars, analyseField, analyseSecondary, synthDonut, synthField, gauss, rng,

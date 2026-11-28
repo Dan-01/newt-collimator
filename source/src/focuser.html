@@ -1,0 +1,25 @@
+<!-- ===== Insert into the Collimate tab (right column, e.g. directly after the "NINA control" card) ===== -->
+      <div class="card" id="focusCard" style="margin-top:16px">
+        <h2>Focuser <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
+        <div class="row" style="margin-top:0">
+          <span>Position: <b id="focPos">–</b></span>
+          <span class="muted">Remembered focus: <b id="focFocusPos">not set</b></span>
+        </div>
+        <div class="row">
+          <button id="btnFocRead">Read focuser</button>
+          <button id="btnFocSetHere">Set focus = here</button>
+          <button id="btnFocDefocus" class="primary">Defocus for star test</button>
+          <button id="btnFocReturn">Return to focus</button>
+        </div>
+        <div id="focSuggest" style="margin-top:10px"></div>
+        <div class="row"><button id="btnFocAdjust" disabled>Apply suggested defocus</button><button id="btnFocSeq" class="primary">Full sequence…</button></div>
+        <div class="muted" id="focStatus" style="margin-top:8px">The app can defocus for the star test, then return to the remembered focus (optionally running NINA's autofocus). Requires the focuser connected in NINA and readable API replies.</div>
+        <div id="focWiz"></div>
+      </div>
+
+<!-- ===== Insert into <dialog id="dlgSettings">, before the final button row ===== -->
+  <h3 style="margin:16px 0 4px">Focuser</h3>
+  <label>Defocus amount (steps) <input type="number" id="setDefocusSteps" min="1"></label>
+  <label>Defocus direction <select id="setDefocusDir"><option value="1">Outward (+ steps)</option><option value="-1">Inward (− steps)</option></select></label>
+  <label>Target donut radius (px) <input type="number" id="setDonutR" min="15" max="120"></label>
+  <label>Run NINA autofocus after refocus <select id="setRefocusAF"><option value="0">No</option><option value="1">Yes</option></select></label>

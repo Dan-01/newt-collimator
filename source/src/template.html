@@ -120,9 +120,21 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <div class="muted" id="frameInfo" style="margin-top:6px"></div>
         <div class="warn" id="warnings" style="margin-top:6px"></div>
         <div class="advice" id="advice">Connect your NINA image folder (or try Demo mode), centre a bright star, defocus it into a donut and start NINA's snapshot loop with <b>Save</b> ticked.</div>
+        <div class="advice" id="shapeNote" style="display:none;border-left-color:var(--warn);font-size:18px"></div>
         <div class="row">
           <button id="btnAdjusted" class="big">I've adjusted – restart average</button>
           <label class="muted"><input type="file" id="fileDonut" accept=".fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileDonut').click()">Analyse a FITS file…</button></label>
+        </div>
+        <div class="row">
+          <input type="file" id="fileReplay" accept=".fits,.fit,.fts" multiple style="display:none">
+          <input type="file" id="dirReplay" webkitdirectory style="display:none">
+          <button onclick="document.getElementById('fileReplay').click()">Replay saved frames…</button>
+          <button onclick="document.getElementById('dirReplay').click()">Replay a folder…</button>
+          <span id="replayBar" style="display:none;align-items:center;gap:10px">
+            <span id="replayText" class="muted"></span>
+            <select id="replaySpeed" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px"><option value="1500">Slow</option><option value="600" selected>Normal</option><option value="50">Fast</option></select>
+            <button id="btnReplayPause">Pause</button><button id="btnReplayStop">Stop</button>
+          </span>
         </div>
       </div>
       <div class="card" style="margin-top:16px">
@@ -138,6 +150,23 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
           <span class="muted" id="ninaExpLabel"></span>
         </div>
         <div class="muted" id="ninaStatus" style="margin-top:8px">The app can ask NINA to take each exposure, so you don't need a snapshot loop. Install the Advanced API plugin in NINA, then set the exposure in Settings. Frames still arrive through the connected folder.</div>
+      </div>
+      <div class="card" id="focusCard" style="margin-top:16px">
+        <h2>Focuser <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
+        <div class="row" style="margin-top:0">
+          <span>Position: <b id="focPos">–</b></span>
+          <span class="muted">Remembered focus: <b id="focFocusPos">not set</b></span>
+        </div>
+        <div class="row">
+          <button id="btnFocRead">Read focuser</button>
+          <button id="btnFocSetHere">Set focus = here</button>
+          <button id="btnFocDefocus" class="primary">Defocus for star test</button>
+          <button id="btnFocReturn">Return to focus</button>
+        </div>
+        <div id="focSuggest" style="margin-top:10px"></div>
+        <div class="row"><button id="btnFocAdjust" disabled>Apply suggested defocus</button><button id="btnFocSeq" class="primary">Full sequence…</button></div>
+        <div class="muted" id="focStatus" style="margin-top:8px">The app can defocus for the star test, then return to the remembered focus (optionally running NINA's autofocus). Requires the focuser connected in NINA and readable API replies.</div>
+        <div id="focWiz"></div>
       </div>
       <div class="card" style="margin-top:16px">
         <h2>Lock-screw check</h2>
@@ -173,6 +202,17 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
           <div class="muted" style="margin-top:6px;font-size:15px">Whole frame: keep the star inside the green circle around the centre cross.</div>
         </div>
       </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Mount recentring <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
+      <div class="muted" style="font-size:15px">Nudges the mount to bring the star back to the centre, using the live star position. No plate solving, so it works on a defocused donut. Calibrate once per session: the app nudges east and north and watches how far the star moves.</div>
+      <div class="row">
+        <button id="btnMountCal">Calibrate mount nudges</button>
+        <button id="btnMountRecentre" class="primary">Recentre now</button>
+        <button id="btnMountAuto">Auto-recentre: off</button>
+        <button id="btnMountStop" style="display:none">Stop</button>
+      </div>
+      <div id="mountStatus" class="muted" style="margin-top:10px;font-size:17px"></div>
     </div>
     <div class="card" style="margin-top:16px">
       <h2>Label your primary bolts</h2>
@@ -422,7 +462,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 
 <dialog id="dlgSettings" style="max-height:90vh;overflow:auto">
   <h2 style="margin-top:0">Settings</h2>
-  <label>Frames to average <input type="number" id="setAverage" min="1" max="50"></label>
+  <label>Frames to average (minimum) <input type="number" id="setAverage" min="1" max="50"></label>
+  <label>Average more in poor seeing <select id="setAutoAvg"><option value="1">On</option><option value="0">Off</option></select></label>
   <label>Correction gain (0.3–1) <input type="number" id="setGain" min="0.2" max="1" step="0.05"></label>
   <label>Calibration test turn <select id="setTurn"><option value="0.0625">1/16 turn</option><option value="0.125">1/8 turn</option><option value="0.25">1/4 turn</option></select></label>
   <label>Saturation level (ADU) <input type="number" id="setSat"></label>
@@ -444,6 +485,16 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
   <label>Rotation direction <select id="setRotSign"><option value="1">Normal</option><option value="-1">Reversed</option></select></label>
   <h3 style="margin:16px 0 4px">Tilt plate</h3>
   <label>Number of tilt screws <select id="setTiltScrews"><option value="3">3</option><option value="4">4</option></select></label>
+  <h3 style="margin:16px 0 4px">Focuser</h3>
+  <label>Defocus amount (steps) <input type="number" id="setDefocusSteps" min="1"></label>
+  <label>Defocus direction <select id="setDefocusDir"><option value="1">Outward (+ steps)</option><option value="-1">Inward (− steps)</option></select></label>
+  <label>Target donut radius (px) <input type="number" id="setDonutR" min="15" max="120"></label>
+  <label>Run NINA autofocus after refocus <select id="setRefocusAF"><option value="0">No</option><option value="1">Yes</option></select></label>
+  <h3 style="margin:16px 0 4px">Mount recentring</h3>
+  <label>Nudge rate (NINA axis rate) <input type="number" id="setMountRate" step="0.005"></label>
+  <label>Maximum rate <input type="number" id="setMountMaxRate" step="0.01"></label>
+  <label>Nudge length (ms) <input type="number" id="setMountPulse" step="100"></label>
+  <label>Settle time after a nudge (ms) <input type="number" id="setMountSettle" step="100"></label>
   <div class="row" style="justify-content:flex-end"><button id="btnSetCancel">Cancel</button><button id="btnSetSave" class="primary">Save</button></div>
 </dialog>
 <div class="toast" id="toast"></div>
