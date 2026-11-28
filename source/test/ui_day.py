@@ -1,6 +1,14 @@
 import asyncio
 from pathlib import Path
 from playwright.async_api import async_playwright
+TEST_HOOK = """
+(() => {
+  const orig = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { orig.call(this); if (this.id === 'dlgConfirm') setTimeout(() => document.getElementById('btnConfirmOk').click(), 50); };
+  document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+})();
+"""
+
 T = Path(__file__).parent; OUT = Path('/tmp/shots')
 URL = (T.parent / 'dist/Collimation-Assistant.html').resolve().as_uri()
 JS_FOLLOW = '''(key) => { const D=Day.D, h=D.hist; if(!h.length) return null;
@@ -19,6 +27,7 @@ async def main():
         pg = await b.new_page(viewport={'width': 1600, 'height': 1000})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type=='error' and errs.append(m.text))
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        await pg.add_init_script(TEST_HOOK)
         await pg.goto(URL)
         await pg.click('nav button[data-tab=secondary]'); await pg.wait_for_timeout(500)
         # real fake webcam works?

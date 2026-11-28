@@ -6,26 +6,41 @@
 <title>Newtonian Collimation Assistant</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0d12'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23e6e9f0' stroke='%233fd5e6' stroke-width='3'/%3E%3Ccircle cx='34' cy='31' r='10' fill='%230b0d12' stroke='%23ff9d3b' stroke-width='2'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#141821">
+<script>/* apply night mode before first paint so dark-adapted eyes never get a bright flash */
+try { if (JSON.parse(localStorage.getItem("collim.night"))) document.documentElement.classList.add("night"); } catch (e) {}</script>
 <style>
 :root{
-  --bg:#0b0d12; --panel:#141821; --panel2:#1b2030; --line:#2a3044; --text:#e6e9f0; --muted:#8d95a8;
+  color-scheme:dark;
+  --bg:#0b0d12; --panel:#141821; --panel2:#1b2030; --line:#3a4360; --text:#e6e9f0; --muted:#8d95a8;
   --accent:#6aa8ff; --good:#3ecf8e; --ok:#c8d84a; --warn:#f0a43a; --bad:#ff5d5d;
-  --cyan:#3fd5e6; --orange:#ff9d3b; --yellow:#ffe14a;
+  --cyan:#3fd5e6; --orange:#ff9d3b; --yellow:#ffe14a; --lime:#7CFC00; --white:#ffffff; --canvasbg:#000;
+  --primary:#2457c5; --primary-line:#3a6ee0; --primary-hover:#2c63db; --primary-text:#ffffff; --dotoff:#555;
+  --nightdim:1;
 }
+/* Night theme: everything lives in the red channel, and "good" is the BRIGHTEST step so
+   the state you want is the easiest to see. Overlays get distinct red luminances. */
+html.night{
+  --bg:#000; --panel:#0d0000; --panel2:#160000; --line:#3a0000; --text:#ff4a3a; --muted:#a3261c;
+  --accent:#ff6a50; --good:#ff7a5c; --ok:#d9402c; --warn:#b02a1c; --bad:#7a160e;
+  --cyan:#ff5a40; --orange:#c43020; --yellow:#ff8060; --lime:#e04a34; --white:#ff6a50; --canvasbg:#000;
+  --primary:transparent; --primary-line:#ff6a50; --primary-hover:#200000; --primary-text:#ff7a5c; --dotoff:#3a0000;
+}
+html.night header, html.night nav, html.night main, html.night .stepper{filter:brightness(var(--nightdim))}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:17px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
 button,select,input{font:inherit;color:inherit}
 button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
 button:hover{border-color:var(--accent)}
-button.primary{background:#2457c5;border-color:#3a6ee0;font-weight:600}
-button.primary:hover{background:#2c63db}
+button.primary{background:var(--primary);border-color:var(--primary-line);color:var(--primary-text);font-weight:600}
+button.primary:hover{background:var(--primary-hover)}
+html.night button.primary{border-width:2px}
 button.big{font-size:20px;padding:14px 22px;min-height:56px}
 button:disabled{opacity:.45;cursor:default}
 header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font-size:19px;margin:0 12px 0 0;font-weight:650;letter-spacing:.2px}
 header .spacer{flex:1}
 .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:15px;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--dotoff);flex:none}
 .dot.live{background:var(--good);box-shadow:0 0 8px var(--good)}
 .dot.demo{background:var(--accent);box-shadow:0 0 8px var(--accent)}
 nav{display:flex;gap:4px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -38,8 +53,8 @@ section.active{display:block}
 @media (max-width:1000px){.grid{grid-template-columns:1fr}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .card h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
-canvas{display:block;width:100%;background:#000;border-radius:10px}
-#donutCanvas,#secCanvas,#calDonutCanvas{width:auto;max-width:100%;max-height:calc(100vh - 250px);margin:auto}
+canvas{display:block;width:100%;background:var(--canvasbg);border-radius:10px}
+#donutCanvas,#secCanvas,#calDonutCanvas{width:auto;max-width:100%;max-height:calc(100vh - 330px);min-height:240px;margin:auto}
 .bignum{font-size:76px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .bignum small{font-size:26px;color:var(--muted);font-weight:500}
 .verdict{font-size:24px;font-weight:600;margin-top:6px}
@@ -47,14 +62,14 @@ canvas{display:block;width:100%;background:#000;border-radius:10px}
 .muted{color:var(--muted)}
 .warn{color:var(--warn);font-weight:600}
 .advice{background:var(--panel2);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:14px 16px;margin-top:14px;font-size:20px}
-.advice b{font-size:24px}
+.advice b{font-size:inherit}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
 .steps{list-style:none;margin:0;padding:0}
 .steps li{padding:8px 10px;border-radius:8px;color:var(--muted);display:flex;gap:10px;align-items:center}
 .steps li.cur{background:var(--panel2);color:var(--text);font-weight:600}
 .steps li.done{color:var(--good)}
 .stepcard{font-size:22px;padding:18px;background:var(--panel2);border-radius:12px;border:1px solid var(--line);margin:12px 0}
-.progress{height:10px;background:#000;border-radius:6px;overflow:hidden;margin-top:10px}
+.progress{height:10px;background:var(--canvasbg);border-radius:6px;overflow:hidden;margin-top:10px}
 .progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
 table{border-collapse:collapse;width:100%}
 td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}
@@ -69,8 +84,8 @@ body.demo .demo-panel{display:block}
 .bolts div{background:var(--panel2);border-radius:10px;padding:8px;text-align:center}
 .bolts button{padding:6px 10px;min-height:38px;margin:2px}
 ul.diag{padding-left:20px;font-size:18px}
-#nightOverlay{position:fixed;inset:0;background:#ff0000;mix-blend-mode:multiply;pointer-events:none;display:none;z-index:99}
-body.night #nightOverlay{display:block}
+.demo-banner{display:none;background:var(--warn);color:var(--bg);font-weight:700;text-align:center;padding:8px 12px;border-radius:10px;margin-bottom:14px;letter-spacing:.3px}
+body.demo .demo-banner, body.sim .demo-banner{display:block}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:560px;width:92vw}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog label{display:grid;grid-template-columns:1fr 160px;gap:10px;align-items:center;margin:8px 0}
@@ -79,70 +94,151 @@ dialog input,dialog select{background:var(--panel2);border:1px solid var(--line)
 .help li{margin:4px 0}
 kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.9em}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none;z-index:50;font-size:17px}
+
+/* ---------- layout additions (UX review) ---------- */
+header{flex-wrap:nowrap;gap:8px;min-height:62px}
+header h1{white-space:nowrap}
+header .pill{flex:1 1 auto;min-width:0;max-width:none}
+.pill .age{margin-left:6px;color:var(--muted)}
+.pill.stale{border-color:var(--warn)} .pill.stale .age{color:var(--warn)}
+.dot.bad{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+button.icon{width:46px;min-width:46px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+button.toggle[aria-pressed="true"]{background:var(--panel);border:2px solid var(--good);color:var(--good)}
+button.danger{border-color:var(--bad);color:var(--bad);background:transparent}
+button:disabled{opacity:.6;cursor:not-allowed;background:transparent;border-style:dashed;color:var(--muted)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+nav{overflow-x:auto;scrollbar-width:none;white-space:nowrap;align-items:stretch}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none}
+nav .navsep{flex:none;width:1px;margin:10px 8px;background:var(--line)}
+.tabmark{margin-left:6px;font-size:14px;color:var(--good)}
+.stepper{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line);font-size:15px}
+.stepper a{color:var(--muted);text-decoration:none;padding:4px 10px;border-radius:999px;border:1px solid var(--line);cursor:pointer}
+.stepper a.done{color:var(--good);border-color:var(--good)}
+.stepper a.now{color:var(--text);border-color:var(--accent)}
+@media (max-width:760px){
+  header{flex-wrap:wrap} header h1{display:none} header .pill{order:9;flex-basis:100%}
+  #btnConnect,#btnConnectApi{display:none} /* use the choices on the Setup tab */
+  .stepper{display:none}
+  dialog label{grid-template-columns:1fr}
+  #tab-calibrate .grid > :last-child, #tab-secondary .grid > :last-child{order:-1}
+}
+/* instruction block: the thing you read from the back of the tube */
+.instr{display:flex;align-items:center;gap:18px;margin:4px 0 6px}
+.tile{flex:none;width:96px;height:96px;border-radius:18px;background:var(--text);color:var(--bg);font-size:64px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.instr-turn{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.instr-turn .glyph{display:inline-block;width:.9em}
+.instr-dir{font-size:26px;font-weight:700;letter-spacing:1.5px;margin-top:6px}
+details.more{margin:6px 0 4px}
+details.more summary{cursor:pointer;color:var(--muted)}
+.readout{margin-top:14px}
+.readout .bignum{font-size:48px}
+.readout .bignum small{font-size:20px}
+.nodata{opacity:.5}
+.meter{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px;max-width:420px}
+.meter i{height:12px;border-radius:3px;background:var(--panel2);border:1px solid var(--line)}
+.meter i.on{border-color:transparent}
+.meter i.on.m0{background:var(--bad)} .meter i.on.m1{background:var(--warn)} .meter i.on.m2{background:var(--ok)} .meter i.on.m3,.meter i.on.m4{background:var(--good)}
+.settle{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:10px;max-width:420px}
+.settle>div{height:100%;width:0;background:var(--accent);transition:width .3s}
+button.wide{width:100%;min-height:64px;margin-top:14px;font-size:21px}
+kbd{font-size:13px;margin-left:6px;opacity:.8}
+.advice{font-size:18px}
+.recentre-bar{margin-top:10px}
+.legend .sw{display:inline-block;width:16px;height:16px;border-radius:50%;border:3px solid;vertical-align:-3px}
+.legend .sw-dash{border-style:dashed}
+details.fold{padding:0}
+details.fold>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2{margin:0}
+details.fold>summary::before{content:"▸";color:var(--muted)}
+details.fold[open]>summary::before{content:"▾"}
+details.fold>summary .sum{color:var(--muted);font-size:15px}
+details.fold>:not(summary){margin-left:16px;margin-right:16px}
+details.fold[open]{padding-bottom:16px}
+.stepfold summary{cursor:pointer;font-weight:600;padding:8px 10px;background:var(--panel2);border-radius:8px}
+.sticky-actions{position:sticky;bottom:0;background:var(--panel);padding:10px 0;z-index:5}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:760px){.choices{grid-template-columns:1fr}}
+.choice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:120px}
+.choice b{font-size:19px}
+.choice span{color:var(--muted);font-size:15px}
+.choice em{color:var(--warn);font-size:14px;font-style:normal}
+.stale-card .bignum{opacity:.5}
+.chip{display:inline-block;font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);margin-left:8px;vertical-align:middle}
+.age-line{font-size:14px;color:var(--muted);margin-top:4px}
+#glance{position:fixed;inset:0;background:var(--bg);z-index:80;display:none;grid-template-columns:1fr 1fr;gap:24px;padding:24px;align-items:center}
+#glance.open{display:grid}
+#glance canvas{max-height:calc(100vh - 48px);width:auto;max-width:100%;margin:auto}
+#glance .bignum{font-size:72px}
+#glance .instr .tile{width:150px;height:150px;font-size:100px}
+#glance .instr-turn{font-size:100px}
+#glance .instr-dir{font-size:40px}
+#glanceClose{position:absolute;top:16px;right:16px}
+@media (max-width:900px){#glance{grid-template-columns:1fr}}
+dialog form, dialog .dlgbody{max-height:70vh;overflow:auto}
+dialog details{border-top:1px solid var(--line);padding:6px 0}
+dialog details summary{cursor:pointer;font-weight:600;padding:6px 0}
+dialog .sticky-actions{background:var(--panel)}
+dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
+.toast{left:auto;right:18px;transform:none;max-width:min(460px,90vw);display:none;align-items:flex-start;gap:12px}
+.toast.err{border-color:var(--bad)}
+.toast button{min-height:30px;padding:2px 10px}
+.bolts button{min-height:44px}
+.demo-panel{margin-top:16px}
+#tab-field:not(.has-data) .after-data{display:none}
 </style>
 </head>
 <body>
-<div id="nightOverlay"></div>
 <header>
   <h1>Collimation Assistant</h1>
-  <button id="btnConnect" class="primary">Connect NINA folder</button>
-  <button id="btnConnectApi" title="Fetch frames straight from NINA (works in Firefox, and from another device on your network)">Connect via NINA API</button>
+  <button id="btnConnect" title="Watch NINA's image folder (Edge/Chrome)">Folder</button>
+  <button id="btnConnectApi" title="Fetch frames straight from NINA's Advanced API (any browser, or another device)">NINA API</button>
   <button id="btnReconnect" style="display:none"></button>
-  <button id="btnDemo">Demo mode</button>
-  <span class="pill" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span></span>
-  <span class="spacer"></span>
-  <button id="btnAudio" title="Spoken instructions and proximity beeps">Audio: off</button>
-  <button id="btnNight" title="Red night mode">Night mode</button>
-  <button id="btnSettings">Settings</button>
+  <button id="btnDemo" title="Simulated scope – nothing is saved">Demo</button>
+  <span class="pill" id="status" role="button" tabindex="0" title="Connection status – click for recent messages"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span><span id="statusAge" class="age"></span></span>
+  <button id="btnAudio" class="icon toggle" aria-pressed="false" aria-label="Audio: spoken instructions and beeps" title="Audio (A)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+  <button id="btnNight" class="icon toggle" aria-pressed="false" aria-label="Night mode" title="Night mode (N)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3z"/></svg></button>
+  <button id="btnSettings" class="icon" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
 </header>
-<nav>
-  <button data-tab="collimate" class="active">1 · Collimate</button>
-  <button data-tab="calibrate">2 · Calibrate bolts</button>
-  <button data-tab="field">3 · Field check</button>
-  <button data-tab="secondary">Daytime: focuser view</button>
-  <button data-tab="history">History</button>
-  <button data-tab="help">Help</button>
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" id="tabbtn-setup" data-tab="setup" aria-controls="tab-setup" class="active" aria-selected="true">1 · Setup<span class="tabmark" id="markSetup"></span></button>
+  <button role="tab" id="tabbtn-calibrate" data-tab="calibrate" aria-controls="tab-calibrate" aria-selected="false">2 · Calibrate<span class="tabmark" id="markCalibrate"></span></button>
+  <button role="tab" id="tabbtn-collimate" data-tab="collimate" aria-controls="tab-collimate" aria-selected="false">3 · Collimate<span class="tabmark" id="markCollimate"></span></button>
+  <button role="tab" id="tabbtn-field" data-tab="field" aria-controls="tab-field" aria-selected="false">4 · Field check<span class="tabmark" id="markField"></span></button>
+  <span class="navsep" aria-hidden="true"></span>
+  <button role="tab" id="tabbtn-secondary" data-tab="secondary" aria-controls="tab-secondary" aria-selected="false">Daytime check</button>
+  <button role="tab" id="tabbtn-history" data-tab="history" aria-controls="tab-history" aria-selected="false">History</button>
+  <button role="tab" id="tabbtn-help" data-tab="help" aria-controls="tab-help" aria-selected="false">Help</button>
 </nav>
+<div class="stepper" id="stepper" aria-label="Session progress"></div>
 <main>
+<div class="demo-banner" role="status">DEMO – simulated scope. Nothing you do here is saved.</div>
 <!-- ============================================================ COLLIMATE -->
-<section id="tab-collimate" class="active">
+<!-- ============================================================ SETUP -->
+<section id="tab-setup" class="active" role="tabpanel" aria-labelledby="tabbtn-setup">
   <div class="grid">
-    <div class="card">
-      <h2>Defocused star</h2>
-      <canvas id="donutCanvas" width="720" height="720"></canvas>
-      <div class="muted" style="margin-top:8px">Cyan: star disc · Orange: secondary shadow · Yellow arrow: which way the shadow is off-centre (exaggerated).</div>
-    </div>
     <div>
-      <div class="card">
-        <h2>Shadow offset (averaged)</h2>
-        <div class="bignum" id="bigNum">–<small> %</small></div>
-        <div class="verdict" id="verdict">Waiting for frames…</div>
-        <div class="muted" id="frameInfo" style="margin-top:6px"></div>
-        <div class="warn" id="warnings" style="margin-top:6px"></div>
-        <div class="advice" id="advice">Connect your NINA image folder (or try Demo mode), centre a bright star, defocus it into a donut and start NINA's snapshot loop with <b>Save</b> ticked.</div>
-        <div class="advice" id="shapeNote" style="display:none;border-left-color:var(--warn);font-size:18px"></div>
-        <div class="row">
-          <button id="btnAdjusted" class="big">I've adjusted – restart average</button>
-          <label class="muted"><input type="file" id="fileDonut" accept=".fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileDonut').click()">Analyse a FITS file…</button></label>
+      <div class="card" id="firstRun">
+        <h2>How do frames reach this app?</h2>
+        <div class="choices">
+          <button class="choice" id="choiceFolder">
+            <b>NINA saves to a folder on this PC</b>
+            <span>Edge or Chrome on the imaging PC. The app watches the folder for new images.</span>
+            <em id="choiceFolderNote"></em>
+          </button>
+          <button class="choice" id="choiceApi">
+            <b>NINA's Advanced API</b>
+            <span>Any browser, Firefox included, on this PC or another device on your network. Needs the plugin installed in NINA.</span>
+          </button>
         </div>
         <div class="row">
-          <input type="file" id="fileReplay" accept=".fits,.fit,.fts" multiple style="display:none">
-          <input type="file" id="dirReplay" webkitdirectory style="display:none">
-          <button onclick="document.getElementById('fileReplay').click()">Replay saved frames…</button>
-          <button onclick="document.getElementById('dirReplay').click()">Replay a folder…</button>
-          <span id="replayBar" style="display:none;align-items:center;gap:10px">
-            <span id="replayText" class="muted"></span>
-            <select id="replaySpeed" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px"><option value="1500">Slow</option><option value="600" selected>Normal</option><option value="50">Fast</option></select>
-            <button id="btnReplayPause">Pause</button><button id="btnReplayStop">Stop</button>
-          </span>
+          <button id="btnReconnect2" class="primary" style="display:none"></button>
+          <button id="choiceDemo">Not at the scope? Try the demo</button>
+          <button onclick="showTab('help')">One-time setup help</button>
         </div>
       </div>
-      <div class="card" style="margin-top:16px">
-        <h2>History</h2>
-        <canvas id="histCanvas" width="700" height="200"></canvas>
-        <div class="muted" style="margin-top:6px">Green line 2 % = excellent · orange line 5 % = good</div>
-      </div>
-      <div class="card" style="margin-top:16px">
+      <div class="card" style="margin-top:16px" id="ninaCard">
         <h2>NINA control <span class="muted" style="text-transform:none;letter-spacing:0">(Advanced API plugin)</span></h2>
         <div class="row" style="margin-top:0">
           <button id="btnNinaTest">Test connection</button>
@@ -151,7 +247,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         </div>
         <div class="muted" id="ninaStatus" style="margin-top:8px">The app can ask NINA to take each exposure, so you don't need a snapshot loop. Install the Advanced API plugin in NINA, then set the exposure in Settings. Frames still arrive through the connected folder.</div>
       </div>
-      <div class="card" id="focusCard" style="margin-top:16px">
+    </div>
+    <div>
+      <div class="card" id="focusCard" >
         <h2>Focuser <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
         <div class="row" style="margin-top:0">
           <span>Position: <b id="focPos">–</b></span>
@@ -160,7 +258,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <div class="row">
           <button id="btnFocRead">Read focuser</button>
           <button id="btnFocSetHere">Set focus = here</button>
-          <button id="btnFocDefocus" class="primary">Defocus for star test</button>
+          <button id="btnFocDefocus">Defocus for star test</button>
           <button id="btnFocReturn">Return to focus</button>
         </div>
         <div id="focSuggest" style="margin-top:10px"></div>
@@ -168,42 +266,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <div class="muted" id="focStatus" style="margin-top:8px">The app can defocus for the star test, then return to the remembered focus (optionally running NINA's autofocus). Requires the focuser connected in NINA and readable API replies.</div>
         <div id="focWiz"></div>
       </div>
-      <div class="card" style="margin-top:16px">
-        <h2>Lock-screw check</h2>
-        <div class="muted" id="lockIntro">When you're happy, measure, tighten the locking screws, and measure again, so you know the locks didn't shift anything.</div>
-        <div id="lockWiz"></div>
-        <div class="row"><button id="btnLockStart">Start lock-screw check</button></div>
-      </div>
-      <div class="card" style="margin-top:16px">
-        <h2>Altitude &amp; temperature drift</h2>
-        <canvas id="driftCanvas" width="700" height="260"></canvas>
-        <div id="driftSummary" class="muted" style="margin-top:8px">Read from each frame's FITS header (altitude and focuser/ambient temperature). Collimate at a few different altitudes to see whether the primary shifts.</div>
-        <div class="row"><button id="btnDriftClear">Clear drift data</button></div>
-      </div>
-      <div class="card demo-panel">
-        <h2>Demo: simulated scope</h2>
-        <div class="muted" style="margin-bottom:8px">Turn the simulated bolts to see how the display responds.</div>
-        <div class="bolts" id="demoBolts"></div>
-      </div>
-    </div>
-  </div>
-</section>
-<!-- ============================================================ CALIBRATE -->
-<section id="tab-calibrate">
-  <div class="grid">
-    <div>
-    <div class="card">
-      <h2>Live view</h2>
-      <div style="display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start">
-        <canvas id="calDonutCanvas" width="600" height="600"></canvas>
-        <div>
-          <canvas id="calPosCanvas" width="400" height="260"></canvas>
-          <div id="calPosText" style="margin-top:10px;font-size:19px"></div>
-          <div class="muted" style="margin-top:6px;font-size:15px">Whole frame: keep the star inside the green circle around the centre cross.</div>
-        </div>
-      </div>
-    </div>
-    <div class="card" style="margin-top:16px">
+    <div class="card" style="margin-top:16px" id="mountCard">
       <h2>Mount recentring <span class="muted" style="text-transform:none;letter-spacing:0">(NINA Advanced API)</span></h2>
       <div class="muted" style="font-size:15px">Nudges the mount to bring the star back to the centre, using the live star position. No plate solving, so it works on a defocused donut. Calibrate once per session: the app nudges east and north and watches how far the star moves.</div>
       <div class="row">
@@ -214,35 +277,128 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
       </div>
       <div id="mountStatus" class="muted" style="margin-top:10px;font-size:17px"></div>
     </div>
+
+    </div>
+  </div>
+</section>
+<section id="tab-collimate" role="tabpanel" aria-labelledby="tabbtn-collimate">
+  <div class="grid">
+    <div class="card">
+      <h2>Defocused star</h2>
+      <canvas id="donutCanvas" width="720" height="720" aria-label="Defocused star with fitted circles"></canvas>
+      <div class="muted legend" style="margin-top:8px"><span class="sw sw-solid" style="border-color:var(--cyan)"></span> solid ring: star disc · <span class="sw sw-dash" style="border-color:var(--orange)"></span> dashed ring: secondary shadow · <span style="color:var(--yellow)">➜</span> arrow: which way the shadow is off-centre (exaggerated)</div>
+    </div>
+    <div>
+      <div class="card" id="nextCard">
+        <h2>Next step</h2>
+        <div id="instr" class="instr" style="display:none" aria-live="polite">
+          <div class="tile" id="instrBolt">A</div>
+          <div class="instr-body">
+            <div class="instr-turn"><span id="instrGlyph" class="glyph">↻</span> <span id="instrFrac">1/8</span></div>
+            <div class="instr-dir" id="instrDir">CLOCKWISE</div>
+          </div>
+        </div>
+        <details id="instrMore" class="more" style="display:none"><summary>Or, more precisely…</summary><div id="instrCombo" class="muted"></div></details>
+        <div class="advice" id="advice" role="status" aria-live="polite">Waiting for frames. Connect NINA on the <b>Setup</b> tab, or try <b>Demo</b>.</div>
+        <div class="advice" id="shapeNote" style="display:none;border-left-color:var(--warn);font-size:18px"></div>
+        <div class="readout">
+          <div><span class="bignum" id="bigNum"><span class="nodata">— <small>no reading</small></span></span></div>
+          <div class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="verdict" id="verdict">Waiting for frames…</div>
+          <div class="settle" title="Frames averaged"><div id="settleBar"></div></div>
+          <div class="muted" id="frameInfo" aria-live="off" style="margin-top:4px;font-size:15px"></div>
+          <div class="warn" id="warnings" style="margin-top:6px"></div>
+        </div>
+        <div class="card demo-panel" style="margin-top:12px;background:var(--panel2)">
+          <h2>Demo: turn the simulated bolts</h2>
+          <div class="bolts" id="demoBolts"></div>
+        </div>
+        <button id="btnAdjusted" class="big primary wide">I've adjusted – reset average <kbd>Space</kbd></button>
+        <div class="row recentre-bar">
+          <button class="proxy-recentre">Recentre star <kbd>R</kbd></button>
+          <button class="proxy-autorecentre toggle" aria-pressed="false">Auto-recentre</button>
+          <button id="btnGlance">Glance view <kbd>G</kbd></button>
+        </div>
+      </div>
+      <details class="card fold" id="foldReadings" data-fold="readings" style="margin-top:16px">
+        <summary><h2>Recent readings</h2><span class="sum" id="sumReadings">Appears after the first settled reading</span></summary>
+        <canvas id="histCanvas" width="700" height="200" aria-label="Averaged offset over recent frames"></canvas>
+      </details>
+      <details class="card fold" id="foldLock" data-fold="lock" style="margin-top:12px">
+        <summary><h2>Lock-screw check</h2><span class="sum" id="sumLock">not run</span></summary>
+        <div class="muted" id="lockIntro">Measure, tighten the locking screws, and measure again, so you know the locks didn't shift anything.</div>
+        <div id="lockWiz"></div>
+        <div class="row"><button id="btnLockStart">Start lock-screw check</button></div>
+      </details>
+      <details class="card fold" id="foldDrift" data-fold="drift" style="margin-top:12px">
+        <summary><h2>Altitude &amp; temperature drift</h2><span class="sum" id="sumDrift">needs frames from several altitudes</span></summary>
+        <canvas id="driftCanvas" width="700" height="260" aria-label="Offset versus altitude and temperature"></canvas>
+        <div id="driftSummary" class="muted" style="margin-top:8px"></div>
+        <div class="row"><button id="btnDriftClear" class="danger">Clear drift data</button></div>
+      </details>
+      <details class="card fold" id="foldMore" data-fold="more" style="margin-top:12px">
+        <summary><h2>More</h2><span class="sum">replay saved frames · analyse a single file</span></summary>
+        <div class="row" style="margin-top:0">
+          <input type="file" id="fileDonut" accept=".fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileDonut').click()">Analyse a FITS file…</button>
+          <input type="file" id="fileReplay" accept=".fits,.fit,.fts" multiple style="display:none">
+          <input type="file" id="dirReplay" webkitdirectory style="display:none">
+          <button onclick="document.getElementById('fileReplay').click()">Replay saved frames…</button>
+          <button onclick="document.getElementById('dirReplay').click()">Replay a folder…</button>
+        </div>
+        <div class="row"><span id="replayBar" style="display:none;align-items:center;gap:10px">
+            <span id="replayText" class="muted"></span>
+            <select id="replaySpeed" aria-label="Replay speed" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px"><option value="1500">Slow</option><option value="600" selected>Normal</option><option value="50">Fast</option></select>
+            <button id="btnReplayPause">Pause</button><button id="btnReplayStop">Stop</button>
+          </span></div>
+      </details>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ CALIBRATE -->
+<section id="tab-calibrate" role="tabpanel" aria-labelledby="tabbtn-calibrate">
+  <div class="grid">
+    <div>
+    <div class="card">
+      <h2>Live view</h2>
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start">
+        <canvas id="calDonutCanvas" width="600" height="600"></canvas>
+        <div>
+          <canvas id="calPosCanvas" width="400" height="260"></canvas>
+          <div id="calPosText" style="margin-top:10px;font-size:19px"></div>
+          <div class="muted" style="margin-top:6px;font-size:15px">Whole frame: keep the star inside the dashed circle around the centre cross.</div>
+          <div class="row recentre-bar"><button class="proxy-recentre">Recentre star <kbd>R</kbd></button><button class="proxy-autorecentre toggle" aria-pressed="false">Auto-recentre</button></div>
+        </div>
+      </div>
+    </div>
     <div class="card" style="margin-top:16px">
       <h2>Label your primary bolts</h2>
       <svg viewBox="0 0 400 410" style="width:100%;max-width:440px;display:block;margin:auto">
-        <circle cx="200" cy="210" r="160" fill="#141821" stroke="#2a3044" stroke-width="4"/>
-        <circle cx="200" cy="210" r="120" fill="none" stroke="#2a3044" stroke-width="2" stroke-dasharray="6 6"/>
-        <rect x="170" y="8" width="60" height="34" rx="6" fill="#1b2030" stroke="#6aa8ff"/>
-        <text x="200" y="31" fill="#e6e9f0" font-size="15" text-anchor="middle">focuser</text>
-        <line x1="200" y1="42" x2="200" y2="62" stroke="#6aa8ff" stroke-width="2"/>
-        <g font-size="28" font-weight="700" text-anchor="middle" fill="#0b0d12">
-          <circle cx="200" cy="90" r="26" fill="#3fd5e6"/><text x="200" y="100">A</text>
-          <circle cx="304" cy="270" r="26" fill="#ff9d3b"/><text x="304" y="280">B</text>
-          <circle cx="96" cy="270" r="26" fill="#3ecf8e"/><text x="96" y="280">C</text>
+        <circle cx="200" cy="210" r="160" stroke-width="4" style="fill:var(--panel);stroke:var(--line)"/>
+        <circle cx="200" cy="210" r="120" fill="none" stroke-width="2" stroke-dasharray="6 6" style="stroke:var(--line)"/>
+        <rect x="170" y="8" width="60" height="34" rx="6" style="fill:var(--panel2);stroke:var(--accent)"/>
+        <text x="200" y="31" font-size="15" text-anchor="middle" style="fill:var(--text)">focuser</text>
+        <line x1="200" y1="42" x2="200" y2="62" stroke-width="2" style="stroke:var(--accent)"/>
+        <g font-size="28" font-weight="700" text-anchor="middle" style="fill:var(--bg)">
+          <circle cx="200" cy="90" r="26" style="fill:var(--text)"/><text x="200" y="100">A</text>
+          <circle cx="304" cy="270" r="26" style="fill:var(--text)"/><text x="304" y="280">B</text>
+          <circle cx="96" cy="270" r="26" style="fill:var(--text)"/><text x="96" y="280">C</text>
         </g>
-        <path d="M 260 110 A 140 140 0 0 1 320 200" fill="none" stroke="#8d95a8" stroke-width="3" marker-end="url(#ah)"/>
-        <defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8d95a8"/></marker></defs>
-        <text x="200" y="382" fill="#8d95a8" font-size="15" text-anchor="middle">Viewed from behind the mirror</text><text x="200" y="400" fill="#8d95a8" font-size="15" text-anchor="middle">A nearest the focuser, then clockwise</text>
+        <path d="M 260 110 A 140 140 0 0 1 320 200" fill="none" stroke-width="3" marker-end="url(#ah)" style="stroke:var(--muted)"/>
+        <defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+        <text x="200" y="382" font-size="15" text-anchor="middle" style="fill:var(--muted)">Viewed from behind the mirror</text><text x="200" y="400" font-size="15" text-anchor="middle" style="fill:var(--muted)">A nearest the focuser, then clockwise</text>
       </svg>
       <p class="muted">Put a bit of tape with A, B, C on the three collimation bolts (not the locking screws). Back the locking screws off slightly before you start. "Clockwise" always means as seen from behind the mirror.</p>
     </div>
     </div>
     <div class="card">
       <h2>Calibration wizard</h2>
-      <ul class="steps" id="calSteps"></ul>
+      <details class="stepfold" id="calStepsFold"><summary id="calStepsSummary"></summary><ul class="steps" id="calSteps"></ul></details>
       <div class="stepcard" id="calInstruction">Calibration teaches the app how each bolt moves the shadow, so it can give bolt-by-bolt instructions. It takes about 5 minutes. Redo it if you rotate the camera.</div>
       <div class="progress"><div id="calProgress"></div></div>
       <div class="muted" id="calProgressText" style="margin-top:6px"></div>
-      <div class="row">
+      <div class="row sticky-actions">
         <button id="btnCalStart" class="primary big">Start calibration</button>
-        <button id="btnCalAction" class="primary big" style="display:none">Measure</button>
+        <button id="btnCalAction" class="primary big" style="display:none">Measure <kbd>Space</kbd></button>
         <button id="btnCalCancel" style="display:none">Cancel</button>
       </div>
       <h2 style="margin-top:22px">Current calibration</h2>
@@ -250,19 +406,19 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
       <div class="row">
         <button id="btnCalExport">Export…</button>
         <input type="file" id="fileCal" accept=".json" style="display:none"><button onclick="document.getElementById('fileCal').click()">Import…</button>
-        <button id="btnCalClear">Clear</button>
+        <button id="btnCalClear" class="danger">Clear</button>
       </div>
     </div>
   </div>
 </section>
 <!-- ============================================================ FIELD -->
-<section id="tab-field">
+<section id="tab-field" role="tabpanel" aria-labelledby="tabbtn-field">
   <div class="grid">
     <div class="card">
       <h2>In-focus frame</h2>
       <div class="drop" id="dropField">Drop a focused FITS frame here (10–30 s of a star-rich field), or
         <input type="file" id="fileField" accept=".fits,.fit,.fts" style="display:none">
-        <div class="row" style="justify-content:center"><button onclick="document.getElementById('fileField').click()">Open FITS…</button><button id="btnFieldLatest">Use latest NINA frame</button><button id="btnFieldLive" class="primary">Live: analyse every new frame</button></div>
+        <div class="row" style="justify-content:center"><button onclick="document.getElementById('fileField').click()">Open FITS…</button><button id="btnFieldLatest">Use latest NINA frame</button><button id="btnFieldLive" class="primary toggle" aria-pressed="false">Live: analyse every new frame</button></div>
       </div>
       <canvas id="fieldCanvas" width="1200" height="675" style="margin-top:12px"></canvas>
       <div class="muted" style="margin-top:6px">Orange whiskers show the direction and amount of star elongation (round stars have none).</div>
@@ -270,9 +426,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
     <div class="card">
       <h2>Result</h2>
       <div id="fieldSummary" class="muted">No frame analysed yet.</div>
-      <h2 style="margin-top:16px">Star size across the frame (FWHM)</h2>
+      <h2 style="margin-top:16px" class="after-data">Star size across the frame (FWHM)</h2>
       <div class="g3" id="fieldGrid"></div>
-      <h2 style="margin-top:16px">Diagnosis</h2>
+      <h2 style="margin-top:16px" class="after-data">Diagnosis</h2>
       <ul class="diag" id="fieldDiag"></ul>
       <details style="margin-top:10px"><summary class="muted">How to read this</summary>
         <ul class="muted">
@@ -290,7 +446,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
       <div class="verdict" id="comaVerdict" style="font-size:20px"></div>
       <div class="advice" id="comaAdvice" style="font-size:18px">For the final polish at f/4: focus, take 10–30 s frames of a rich star field, and turn on <b>Live</b>. The app finds where the coma pattern is centred (the white ring on the image). Collimation is perfect when that point sits at the frame centre.</div>
       <div id="comaWiz"></div>
-      <div class="row"><button id="btnComaCal">Calibrate bolts on the focused field</button><button id="btnComaReset">Restart average</button></div>
+      <div class="row"><button id="btnComaCal">Calibrate bolts on the focused field</button><button id="btnComaReset">Reset average</button></div>
       <div class="muted" id="comaCalStatus" style="margin-top:8px"></div>
     </div>
     <div class="card">
@@ -306,12 +462,12 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 </section>
 
 <!-- ============================================================ SECONDARY -->
-<section id="tab-secondary">
+<section id="tab-secondary" role="tabpanel" aria-labelledby="tabbtn-secondary">
   <div class="grid">
     <div class="card">
       <h2>Focuser view</h2>
       <div class="row" style="margin-top:0">
-        <select id="daySource" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
+        <select id="daySource" aria-label="Camera source" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
           <option value="">Choose a camera…</option>
         </select>
         <button id="btnDayCam" class="primary">Start camera</button>
@@ -339,9 +495,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <h2>Reference &amp; averaging</h2>
         <div id="dayInfo" class="muted"></div>
         <div class="row">
-          <button id="btnDayRef" class="primary">Save as known-good reference</button>
-          <button id="btnDayRefClear">Clear reference</button>
-          <button id="btnDayReset">Restart average</button>
+          <button id="btnDayRef">Save as known-good reference</button>
+          <button id="btnDayRefClear" class="danger">Clear reference</button>
+          <button id="btnDayReset">Reset average</button>
         </div>
         <div class="muted" style="margin-top:8px;font-size:15px">Save a reference right after a star test (or artificial-star test) says collimation is excellent. Later daytime checks then compare against it, which allows for the Quattro's deliberate secondary offset. Keep the camera seated the same way each time.</div>
       </div>
@@ -352,26 +508,26 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
       <h2>Label the screws</h2>
       <svg viewBox="0 0 480 320" style="width:100%;max-width:560px;display:block;margin:auto">
         <g transform="translate(125,130)">
-          <ellipse rx="70" ry="95" fill="#141821" stroke="#2a3044" stroke-width="4"/>
-          <circle r="9" fill="#8d95a8"/>
-          <g font-size="22" font-weight="700" text-anchor="middle" fill="#0b0d12">
-            <circle cx="0" cy="-60" r="18" fill="#3fd5e6"/><text x="0" y="-52">1</text>
-            <circle cx="52" cy="30" r="18" fill="#ff9d3b"/><text x="52" y="38">2</text>
-            <circle cx="-52" cy="30" r="18" fill="#3ecf8e"/><text x="-52" y="38">3</text>
+          <ellipse rx="70" ry="95" stroke-width="4" style="fill:var(--panel);stroke:var(--line)"/>
+          <circle r="9" style="fill:var(--muted)"/>
+          <g font-size="22" font-weight="700" text-anchor="middle" style="fill:var(--bg)">
+            <circle cx="0" cy="-60" r="18" style="fill:var(--text)"/><text x="0" y="-52">1</text>
+            <circle cx="52" cy="30" r="18" style="fill:var(--text)"/><text x="52" y="38">2</text>
+            <circle cx="-52" cy="30" r="18" style="fill:var(--text)"/><text x="-52" y="38">3</text>
           </g>
-          <text y="125" fill="#e6e9f0" font-size="15" text-anchor="middle">Secondary (front view)</text>
-          <text y="144" fill="#8d95a8" font-size="13" text-anchor="middle">1 nearest focuser, then clockwise</text>
-          <text y="162" fill="#8d95a8" font-size="13" text-anchor="middle">grey dot = centre bolt</text>
+          <text y="125" font-size="15" text-anchor="middle" style="fill:var(--text)">Secondary (front view)</text>
+          <text y="144" font-size="13" text-anchor="middle" style="fill:var(--muted)">1 nearest focuser, then clockwise</text>
+          <text y="162" font-size="13" text-anchor="middle" style="fill:var(--muted)">grey dot = centre bolt</text>
         </g>
         <g transform="translate(355,130)">
-          <circle r="85" fill="#141821" stroke="#2a3044" stroke-width="4"/>
-          <g font-size="22" font-weight="700" text-anchor="middle" fill="#0b0d12">
-            <circle cx="0" cy="-60" r="18" fill="#3fd5e6"/><text x="0" y="-52">A</text>
-            <circle cx="52" cy="30" r="18" fill="#ff9d3b"/><text x="52" y="38">B</text>
-            <circle cx="-52" cy="30" r="18" fill="#3ecf8e"/><text x="-52" y="38">C</text>
+          <circle r="85" stroke-width="4" style="fill:var(--panel);stroke:var(--line)"/>
+          <g font-size="22" font-weight="700" text-anchor="middle" style="fill:var(--bg)">
+            <circle cx="0" cy="-60" r="18" style="fill:var(--text)"/><text x="0" y="-52">A</text>
+            <circle cx="52" cy="30" r="18" style="fill:var(--text)"/><text x="52" y="38">B</text>
+            <circle cx="-52" cy="30" r="18" style="fill:var(--text)"/><text x="-52" y="38">C</text>
           </g>
-          <text y="125" fill="#e6e9f0" font-size="15" text-anchor="middle">Primary (from behind)</text>
-          <text y="144" fill="#8d95a8" font-size="13" text-anchor="middle">same labels as the star tab</text>
+          <text y="125" font-size="15" text-anchor="middle" style="fill:var(--text)">Primary (from behind)</text>
+          <text y="144" font-size="13" text-anchor="middle" style="fill:var(--muted)">same labels as the star tab</text>
         </g>
       </svg>
       <p class="muted">Secondary tilt screws push the holder, while the centre bolt pulls it back. To tilt it, always <b>loosen first, then tighten</b>. The app lists its moves in that order. Leave the centre bolt alone unless the outline itself is off-centre.</p>
@@ -382,11 +538,11 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <button id="btnDayCalSec" class="primary">Calibrate secondary screws</button>
         <button id="btnDayCalPri">Calibrate primary bolts (daytime)</button>
       </div>
-      <ul class="steps" id="dayCalSteps" style="margin-top:10px"></ul>
+      <details class="stepfold" id="dayCalStepsFold" style="margin-top:10px"><summary id="dayCalStepsSummary"></summary><ul class="steps" id="dayCalSteps"></ul></details>
       <div class="stepcard" id="dayCalInstruction">Each calibration nudges one screw at a time and watches how the view moves. It takes a few minutes, and you redo it only if you move or re-seat the camera.</div>
       <div class="progress"><div id="dayCalProgress"></div></div>
       <div class="muted" id="dayCalProgressText" style="margin-top:6px"></div>
-      <div class="row">
+      <div class="row sticky-actions">
         <button id="btnDayCalAction" class="primary big" style="display:none">Measure</button>
         <button id="btnDayCalCancel" style="display:none">Cancel</button>
       </div>
@@ -395,42 +551,48 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
   </div>
 </section>
 <!-- ============================================================ HISTORY -->
-<section id="tab-history">
+<section id="tab-history" role="tabpanel" aria-labelledby="tabbtn-history">
   <div class="card">
     <h2>Collimation over time</h2>
     <canvas id="histLogCanvas" width="1400" height="300"></canvas>
     <div class="row">
-      <select id="histFilter" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
+      <select id="histFilter" aria-label="Filter history" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
         <option value="">All entries</option><option value="collimate">Star collimation</option><option value="coma">Focused-field</option>
         <option value="lock">Lock-screw checks</option><option value="field">Field checks</option><option value="day">Daytime checks</option><option value="cal">Calibrations</option>
       </select>
       <button id="btnHistCsv">Export CSV</button><button id="btnHistJson">Export JSON</button>
       <input type="file" id="fileHist" accept=".json" style="display:none"><button onclick="document.getElementById('fileHist').click()">Import JSON…</button>
-      <button id="btnHistClear">Clear history</button>
+      <button id="btnHistClear" class="danger">Clear history</button>
     </div>
     <div id="histTable" style="margin-top:12px;max-height:60vh;overflow:auto"></div>
   </div>
 </section>
 <!-- ============================================================ HELP -->
-<section id="tab-help">
+<section id="tab-help" role="tabpanel" aria-labelledby="tabbtn-help">
   <div class="card help" style="max-width:900px">
     <h3>One-time setup</h3>
     <ol>
-      <li>Open the app in <b>Microsoft Edge</b>, <b>Google Chrome</b> or <b>Firefox</b>. Edge/Chrome can watch NINA's image folder. Any browser, Firefox included, can use <b>Connect via NINA API</b>, which fetches each frame straight from NINA's Advanced API plugin. That also works from a laptop or tablet on your home network: put the imaging PC's address in Settings → Host.</li>
+      <li>Open the app in <b>Microsoft Edge</b>, <b>Google Chrome</b> or <b>Firefox</b>. Edge/Chrome can watch NINA's image folder. Any browser, Firefox included, can use the <b>NINA API</b> option on the Setup tab, which fetches each frame straight from NINA's Advanced API plugin. That also works from a laptop or tablet on your home network: put the imaging PC's address in Settings → Host.</li>
       <li>In NINA: <i>Options → Imaging → File settings</i>, set the format to <b>FITS</b>.</li>
-      <li>Click <b>Connect NINA folder</b> and choose tonight's image folder, or the folder NINA puts snapshots in. Pick the most specific folder you can, because a huge archive folder is slow to watch. The app remembers it, so next time just click <b>Reconnect</b>.</li>
+      <li>On the <b>1 · Setup</b> tab, choose <b>NINA saves to a folder</b> (or the <b>Folder</b> button at the top) and pick tonight's image folder, or the folder NINA puts snapshots in. Pick the most specific folder you can, because a huge archive folder is slow to watch. The app remembers it, so next time just click <b>Reconnect</b>.</li>
     </ol>
     <h3>Each session</h3>
     <ol>
       <li>Let the scope cool with the fan on. Point at a bright star (mag 2–4) and <b>centre it</b>. An off-centre star gives a lopsided donut even when collimated.</li>
       <li>Defocus until the donut is roughly 60–100 px across. Or let the <b>Focuser</b> card do it: <b>Defocus for star test</b> remembers your focus position and suggests the right amount from the donut size.</li>
       <li>Get frames flowing: press <b>Start exposures</b> in the NINA control card, or run NINA's snapshot loop with <b>Loop</b> and <b>Save</b> ticked. Start at 1–2 s; the star must not saturate.</li>
-      <li><b>Calibrate bolts</b> tab: do this once, and again if you rotate the camera. Its <b>Live view</b> shows the donut and where the star sits in the frame, so you can recentre between steps, or let <b>Mount recentring</b> do it.</li>
-      <li><b>Collimate</b> tab: wait for the average to settle, make the suggested turn, recentre the star if it moved, then press <b>I've adjusted</b>. Repeat until you're in the green.</li>
+      <li><b>2 · Calibrate</b> tab: do this once, and again if you rotate the camera. Its <b>Live view</b> shows the donut and where the star sits in the frame, so you can recentre between steps, or let <b>Mount recentring</b> do it.</li>
+      <li><b>3 · Collimate</b> tab: the big tile shows which bolt to turn, how far, and which way. Wait for the average to settle, make the turn, recentre the star if it moved, then press <b>I've adjusted</b>. Repeat until you're in the green.</li>
       <li>Run the <b>Lock-screw check</b>.</li>
-      <li>Return to focus (the Focuser card can run NINA's autofocus) and finish in <b>Field check</b> with <b>Live</b> on, using 10–30 s frames.</li>
+      <li>Return to focus (the Focuser card on <b>1 · Setup</b> can run NINA's autofocus) and finish in <b>4 · Field check</b> with <b>Live</b> on, using 10–30 s frames.</li>
     </ol>
     <p>The <b>Full sequence…</b> button on the Focuser card walks through defocus → collimate → refocus → focused-field check for you.</p>
+    <h3>Keyboard shortcuts</h3>
+    <ul>
+      <li><kbd>Space</kbd> – press the button you need next: <b>Measure</b> in a calibration wizard, otherwise <b>I've adjusted</b> on the Collimate tab</li>
+      <li><kbd>R</kbd> recentre the star (once the mount is calibrated) · <kbd>G</kbd> glance view (just the donut and the instruction, full screen) · <kbd>Esc</kbd> close it</li>
+      <li><kbd>N</kbd> night mode · <kbd>A</kbd> audio · <kbd>1</kbd>–<kbd>7</kbd> switch tabs · arrow keys move between tabs</li>
+    </ul>
     <h3>Reading the numbers</h3>
     <ul>
       <li><b>8.1 % ± 0.7</b>: the averaged shadow offset and its uncertainty. When the seeing is poor, the app averages more frames (up to 24, shown as "raised for the seeing") and holds back instructions while the offset is within the noise, so you don't chase turbulence. You can switch this off in Settings.</li>
@@ -440,7 +602,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
     <h3>Daytime checks (no stars needed)</h3>
     <ol>
       <li>Put a camera in the focuser (your guide camera with a short lens, or behind a sight tube) and light the tube evenly from the front. A white sheet or flat panel works well.</li>
-      <li><b>Daytime: focuser view</b> tab: pick the camera and press <b>Start camera</b>. If your guide camera doesn't appear in the list, save frames from its own software into a folder and use <b>Watch an image folder</b>.</li>
+      <li><b>Daytime check</b> tab: pick the camera and press <b>Start camera</b>. If your guide camera doesn't appear in the list, save frames from its own software into a folder and use <b>Watch an image folder</b>.</li>
       <li>Calibrate the secondary screws once, then follow the instructions until the secondary reads green.</li>
       <li>The primary can only be judged in daylight against a <b>reference</b>. After a star (or artificial-star) test confirms excellent collimation, press <b>Save as known-good reference</b>. Later daytime checks show how far you've drifted from it, with bolt instructions once you've done the daytime primary calibration.</li>
       <li>An artificial star 20 m or more away also works with the <b>Collimate</b> tab in daylight. It doesn't need to be in focus, only defocused into a donut.</li>
@@ -448,17 +610,23 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
     <h3>Extras</h3>
     <ul>
       <li><b>Audio</b> (top right): the app reads each adjustment aloud and beeps faster as you get closer, so you can work at the back of the tube without watching the screen. Turn it on with a click, because browsers need one before they'll play sound.</li>
-      <li><b>NINA control</b> (Collimate tab): with NINA's <i>Advanced API</i> plugin installed, the app takes each exposure itself. Frames arrive through the connected folder or the NINA API connection. Set the exposures in Settings.</li>
-      <li><b>Connect via NINA API</b> (top bar): fetches each new image straight from NINA, with no folder needed. It works in any browser, Firefox included, and from another device on your network (Settings → Host). NINA must save images as FITS, and the plugin must let the browser read its replies; <b>Test connection</b> tells you whether it does.</li>
-      <li><b>Focuser</b> (Collimate tab): reads the focuser position, defocuses for the star test, returns to the remembered focus, and can run NINA's autofocus afterwards. Settings → Focuser holds the defocus amount and direction, the target donut size and the autofocus option.</li>
-      <li><b>Mount recentring</b> (Calibrate bolts tab): nudges the mount to bring the star back to the centre, with no plate solving, so it works on a donut. Calibrate it once per session; it nudges east and north and watches the star. <b>Auto-recentre</b> stays off until you turn it on, never moves while a calibration is measuring, and <b>Stop</b> halts it immediately. If calibration says the star barely moved, raise the nudge rate in Settings → Mount recentring.</li>
-      <li><b>Replay</b> (Collimate tab): play saved FITS frames back through the app as if live. It's useful on cloudy nights for practice, and for sending me a session that misbehaved.</li>
+      <li><b>NINA control</b> (Setup tab): with NINA's <i>Advanced API</i> plugin installed, the app takes each exposure itself. Frames arrive through the connected folder or the NINA API connection. Set the exposures in Settings.</li>
+      <li><b>NINA API</b> (Setup tab, or the button at the top): fetches each new image straight from NINA, with no folder needed. It works in any browser, Firefox included, and from another device on your network (Settings → Host). NINA must save images as FITS, and the plugin must let the browser read its replies; <b>Test connection</b> tells you whether it does.</li>
+      <li><b>Focuser</b> (Setup tab): reads the focuser position, defocuses for the star test, returns to the remembered focus, and can run NINA's autofocus afterwards. Settings → Focuser holds the defocus amount and direction, the target donut size and the autofocus option.</li>
+      <li><b>Mount recentring</b> (calibrate it on 1 · Setup; Recentre buttons also appear next to the live star on Calibrate and Collimate, or press <kbd>R</kbd>): nudges the mount to bring the star back to the centre, with no plate solving, so it works on a donut. Calibrate it once per session; it nudges east and north and watches the star. <b>Auto-recentre</b> stays off until you turn it on, never moves while a calibration is measuring, and <b>Stop</b> halts it immediately. If calibration says the star barely moved, raise the nudge rate in Settings → Mount recentring.</li>
+      <li><b>Replay</b> (Collimate tab → More): play saved FITS frames back through the app as if live. It's useful on cloudy nights for practice, and for sending me a session that misbehaved.</li>
       <li><b>Focused-field collimation</b> (Field check tab): for the final polish, focus, turn on <b>Live</b> and use 10–30 s exposures. The white ring shows where the coma pattern is centred; collimation is perfect when it sits on the cyan cross. Calibrate the bolts on the focused field once.</li>
       <li><b>Sensor tilt plate</b>: same idea. Calibrate the tilt-plate screws once, then follow the instructions.</li>
-      <li><b>Lock-screw check</b>: measures before and after tightening the locking screws, and warns if the locks pulled things out of line.</li>
-      <li><b>Drift chart</b>: uses the altitude and temperature NINA writes into each FITS file, to show whether the primary shifts as the tube tilts or cools.</li>
+      <li><b>Lock-screw check</b> (Collimate tab): measures before and after tightening the locking screws, and warns if the locks pulled things out of line.</li>
+      <li><b>Drift chart</b> (Collimate tab): uses the altitude and temperature NINA writes into each FITS file, to show whether the primary shifts as the tube tilts or cools.</li>
       <li><b>Camera rotation</b>: if NINA writes the rotation angle into the FITS header (or you enter it in Settings), calibrations are rotated automatically when the camera is turned. If instructions start making things worse after a rotation, switch "Rotation direction" in Settings.</li>
       <li><b>History</b>: every settled reading, check and calibration is logged here, with CSV/JSON export.</li>
+    </ul>
+    <h3>Night mode and Demo</h3>
+    <ul>
+      <li><b>Night mode</b> (moon button or <kbd>N</kbd>) turns the whole app red, with the best result shown in the brightest red and images dimmed. Adjust the brightness in Settings → Audio &amp; display. It's applied before the page draws, so there's no white flash.</li>
+      <li><b>Demo</b> runs a simulated scope so you can practise. Nothing you do in Demo – calibrations, readings, history – is saved, and your real data comes back when you stop it.</li>
+      <li>The strip of pills under the tabs shows where you are in the session; click one to jump there. Click the status pill at the top to see recent messages.</li>
     </ul>
     <h3>Tips</h3>
     <ul>
@@ -471,44 +639,70 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 </section>
 </main>
 
-<dialog id="dlgSettings" style="max-height:90vh;overflow:auto">
+<dialog id="dlgSettings" aria-label="Settings">
   <h2 style="margin-top:0">Settings</h2>
+<div class="dlgbody">
+<details open><summary>Measurement</summary>
   <label>Frames to average (minimum) <input type="number" id="setAverage" min="1" max="50"></label>
   <label>Average more in poor seeing <select id="setAutoAvg"><option value="1">On</option><option value="0">Off</option></select></label>
-  <label>Correction gain (0.3–1) <input type="number" id="setGain" min="0.2" max="1" step="0.05"></label>
+  <label>Correction strength (0.3–1) <input type="number" id="setGain" min="0.2" max="1" step="0.05"></label>
   <label>Calibration test turn <select id="setTurn"><option value="0.0625">1/16 turn</option><option value="0.125">1/8 turn</option><option value="0.25">1/4 turn</option></select></label>
   <label>Saturation level (ADU) <input type="number" id="setSat"></label>
   <label>Arrow exaggeration <input type="number" id="setArrow" min="1" max="30"></label>
   <label>Image scale (″/px) <input type="number" id="setScale" step="0.01"></label>
   <label>Folder depth to watch <input type="number" id="setDepth" min="0" max="6"></label>
   <label>Check folder every (ms) <input type="number" id="setPoll" min="300" step="100"></label>
-  <h3 style="margin:16px 0 4px">Audio</h3>
+</details>
+<details><summary>Audio & display</summary>
   <label>Spoken instructions <select id="setVoice"><option value="1">On</option><option value="0">Off</option></select></label>
   <label>Proximity beeps <select id="setBeeps"><option value="1">On</option><option value="0">Off</option></select></label>
-  <h3 style="margin:16px 0 4px">NINA Advanced API</h3>
+  <label>Night-mode brightness <input type="number" id="setNightBright" min="0.2" max="1" step="0.1"></label>
+</details>
+<details><summary>NINA Advanced API</summary>
   <label>Host <input type="text" id="setNinaHost"></label>
   <label>Port <input type="number" id="setNinaPort"></label>
   <label>Donut exposure (s) <input type="number" id="setDonutExp" step="0.1"></label>
   <label>Focused-field exposure (s) <input type="number" id="setFieldExp" step="1"></label>
   <label>Gain (blank = NINA default) <input type="text" id="setGainNina"></label>
-  <h3 style="margin:16px 0 4px">Camera rotation</h3>
+  <div class="row" style="margin-top:4px"><button type="button" onclick="document.getElementById('btnNinaTest').click()">Test connection</button></div>
+</details>
+<details><summary>Camera rotation</summary>
   <label>Camera angle (°) if not in FITS header <input type="text" id="setCamAngle" placeholder="e.g. 92.5"></label>
   <label>Rotation direction <select id="setRotSign"><option value="1">Normal</option><option value="-1">Reversed</option></select></label>
-  <h3 style="margin:16px 0 4px">Tilt plate</h3>
+</details>
+<details><summary>Tilt plate</summary>
   <label>Number of tilt screws <select id="setTiltScrews"><option value="3">3</option><option value="4">4</option></select></label>
-  <h3 style="margin:16px 0 4px">Focuser</h3>
+</details>
+<details><summary>Focuser</summary>
   <label>Defocus amount (steps) <input type="number" id="setDefocusSteps" min="1"></label>
   <label>Defocus direction <select id="setDefocusDir"><option value="1">Outward (+ steps)</option><option value="-1">Inward (− steps)</option></select></label>
   <label>Target donut radius (px) <input type="number" id="setDonutR" min="15" max="120"></label>
   <label>Run NINA autofocus after refocus <select id="setRefocusAF"><option value="0">No</option><option value="1">Yes</option></select></label>
-  <h3 style="margin:16px 0 4px">Mount recentring</h3>
+</details>
+<details><summary>Mount recentring</summary>
   <label>Nudge rate (NINA axis rate) <input type="number" id="setMountRate" step="0.005"></label>
   <label>Maximum rate <input type="number" id="setMountMaxRate" step="0.01"></label>
   <label>Nudge length (ms) <input type="number" id="setMountPulse" step="100"></label>
   <label>Settle time after a nudge (ms) <input type="number" id="setMountSettle" step="100"></label>
-  <div class="row" style="justify-content:flex-end"><button id="btnSetCancel">Cancel</button><button id="btnSetSave" class="primary">Save</button></div>
+</details>
+</div>
+  <div class="row sticky-actions" style="justify-content:flex-end"><button id="btnSetCancel">Cancel</button><button id="btnSetSave" class="primary">Save</button></div>
 </dialog>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastClose" aria-label="Dismiss">✕</button></div>
+<div id="glance" role="dialog" aria-label="Glance view">
+  <canvas id="glanceCanvas" width="720" height="720"></canvas>
+  <div>
+    <div id="glanceInstr"></div>
+    <div class="bignum" id="glanceNum"></div>
+    <div class="verdict" id="glanceVerdict"></div>
+    <div class="muted" style="margin-top:20px">Space: I've adjusted · R: recentre · G or Esc: close</div>
+  </div>
+  <button id="glanceClose" aria-label="Close glance view">✕</button>
+</div>
+<dialog id="dlgConfirm"><div id="confirmText" style="font-size:18px;white-space:pre-line"></div>
+  <div class="row" style="justify-content:flex-end"><button id="btnConfirmCancel">Cancel</button><button id="btnConfirmOk" class="primary">OK</button></div></dialog>
+<dialog id="dlgMessages"><h2 style="margin-top:0">Recent messages</h2><div id="msgLog" class="dlgbody muted" style="font-size:15px"></div>
+  <div class="row" style="justify-content:flex-end"><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 
 <script>
 /* Collimation Assistant - analysis core (no DOM). Works in browsers and Node. */
@@ -1306,10 +1500,19 @@ if (typeof module !== "undefined") module.exports = Core;
   const DEFAULTS = { average: 8, gain: 0.7, turn: 0.125, saturation: 65535, arrow: 8, scale: 1.16, depth: 3, poll: 1000,
     autoAvg: 1, voice: 1, beeps: 1, defocusSteps: 300, defocusDir: 1, targetDonutR: 40, refocusAF: 0, ninaHost: "localhost", ninaPort: 1888, donutExp: 2, fieldExp: 15, gainNina: "", camAngle: "", rotSign: 1, tiltScrews: 3 };
 
+  // Demo and simulated runs must never overwrite real calibrations or logs.
+  const PROTECTED = new Set(["cal", "history", "drift", "dayRef", "calSec", "calPriDay", "calComa", "calTilt", "calMount", "focusPos", "focusStepsPerPx"]);
+  const simulating = () => !!(window.App && (window.App.demo || (window.App.day && window.App.day.sim)));
   const store = {
     get(k, d) { try { const v = localStorage.getItem("collim." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem("collim." + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+    set(k, v) {
+      if (PROTECTED.has(k) && simulating()) return; // nothing from Demo mode is saved
+      try { localStorage.setItem("collim." + k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    },
   };
+  // theme colour for canvas drawing (follows the night theme)
+  const col = (n) => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim() || "#ffffff";
+  const isNight = () => document.documentElement.classList.contains("night");
 
   const S = {
     settings: { ...DEFAULTS, ...store.get("settings", {}) },
@@ -1324,42 +1527,89 @@ if (typeof module !== "undefined") module.exports = Core;
   window.App = S; // handy for debugging
 
   // ------------------------------------------------------------------ helpers
-  function toast(msg, ms = 3500) {
-    const t = $("toast"); t.textContent = msg; t.style.display = "block";
-    clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = "none"), ms);
+  // Messages: a dismissible toast (announced to screen readers) plus a log you can reopen
+  // from the status pill, so nothing important vanishes while you're at the scope.
+  S.messages = [];
+  function toast(msg, ms = 5000, err = /couldn|can't|lost|fail|unavailable|refused|error|no new frame|skipped/i.test(msg)) {
+    const t = $("toast"); $("toastText").textContent = msg; t.classList.toggle("err", err); t.style.display = "flex";
+    S.messages.unshift({ t: Date.now(), msg, err }); S.messages.length = Math.min(S.messages.length, 40);
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = "none"), err ? Math.max(ms, 12000) : ms);
   }
+  $("toastClose").onclick = () => ($("toast").style.display = "none");
+  $("status").onclick = () => {
+    $("msgLog").innerHTML = S.messages.length ? S.messages.map((m) => `<div style="margin:6px 0">${new Date(m.t).toLocaleTimeString()} – <span class="${m.err ? "warn" : ""}">${m.msg}</span></div>`).join("") : "No messages yet.";
+    $("dlgMessages").showModal();
+  };
+  $("status").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("status").click(); } };
   function setStatus(text, kind) {
     $("statusText").textContent = text;
     $("statusDot").className = "dot" + (kind ? " " + kind : "");
+    if (kind === "bad") toast(text, 12000, true);
   }
-  const pct = (v) => (isFinite(v) ? (v * 100).toFixed(1) : "–");
+  // in-app confirm (native confirm() is a bright OS box that ruins dark adaptation)
+  function askConfirm(text, okLabel = "OK", danger = false) {
+    return new Promise((resolve) => {
+      const d = $("dlgConfirm"); $("confirmText").textContent = text;
+      $("btnConfirmOk").textContent = okLabel; $("btnConfirmOk").className = danger ? "danger" : "primary";
+      const done = (v) => { d.close(); resolve(v); };
+      $("btnConfirmOk").onclick = () => done(true); $("btnConfirmCancel").onclick = () => done(false);
+      d.oncancel = () => resolve(false);
+      d.showModal(); $("btnConfirmCancel").focus();
+    });
+  }
+  window.askConfirm = askConfirm;
+  const pct = (v) => (isFinite(v) ? (v * 100).toFixed(1) : "—");
+  const NODATA = `<span class="nodata">— <small>no reading</small></span>`;
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
-  // tabs
-  document.querySelectorAll("nav button").forEach((b) =>
-    b.addEventListener("click", () => {
-      document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
-      document.querySelectorAll("main section").forEach((s) => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
-    }));
+  // tabs (ARIA tablist, arrow keys move between tabs)
+  const tabButtons = () => [...document.querySelectorAll('nav [role="tab"]')];
+  function showTab(name) {
+    tabButtons().forEach((x) => { const on = x.dataset.tab === name; x.classList.toggle("active", on); x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
+    document.querySelectorAll("main section").forEach((s) => s.classList.toggle("active", s.id === "tab-" + name));
+    const b = $("tabbtn-" + name); if (b) b.dispatchEvent(new CustomEvent("tabshown"));
+  }
+  window.showTab = showTab;
+  tabButtons().forEach((b) => {
+    b.addEventListener("click", () => showTab(b.dataset.tab));
+    b.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const tb = tabButtons(), i = tb.indexOf(b), n = tb[(i + (e.key === "ArrowRight" ? 1 : tb.length - 1)) % tb.length];
+      showTab(n.dataset.tab); n.focus(); e.preventDefault();
+    });
+  });
 
   // night mode
-  if (store.get("night", false)) document.body.classList.add("night");
-  $("btnNight").onclick = () => { document.body.classList.toggle("night"); store.set("night", document.body.classList.contains("night")); };
+  function setNight(on) {
+    document.documentElement.classList.toggle("night", on);
+    store.set("night", on);
+    document.documentElement.style.setProperty("--nightdim", S.settings.nightBright || 1);
+    $("btnNight").setAttribute("aria-pressed", on);
+    // redraw canvases in the new palette
+    try { renderCollimate(); if (S.last) { drawDonut(S.last.res, "calDonutCanvas"); drawStarPosition(); } } catch { /* before init */ }
+  }
+  $("btnNight").onclick = () => setNight(!isNight());
 
   // settings
   const setMap = { setAverage: "average", setGain: "gain", setTurn: "turn", setSat: "saturation", setArrow: "arrow", setScale: "scale", setDepth: "depth", setPoll: "poll",
     setAutoAvg: "autoAvg", setDefocusSteps: "defocusSteps", setDefocusDir: "defocusDir", setDonutR: "targetDonutR", setRefocusAF: "refocusAF", setVoice: "voice", setBeeps: "beeps", setNinaHost: "ninaHost", setNinaPort: "ninaPort", setDonutExp: "donutExp", setFieldExp: "fieldExp", setGainNina: "gainNina",
-    setCamAngle: "camAngle", setRotSign: "rotSign", setTiltScrews: "tiltScrews" };
+    setCamAngle: "camAngle", setRotSign: "rotSign", setTiltScrews: "tiltScrews", setNightBright: "nightBright" };
   const TEXT_SETTINGS = new Set(["ninaHost", "gainNina", "camAngle"]);
   $("btnSettings").onclick = () => { for (const [id, k] of Object.entries(setMap)) $(id).value = S.settings[k]; $("dlgSettings").showModal(); };
   $("btnSetCancel").onclick = () => $("dlgSettings").close();
   $("btnSetSave").onclick = () => {
+    // validate everything first; flag bad fields instead of silently dropping them
+    const ZERO_OK = ["rotSign", "voice", "beeps", "autoAvg", "defocusDir", "refocusAF"], bad = [];
     for (const [id, k] of Object.entries(setMap)) {
-      if (TEXT_SETTINGS.has(k)) { S.settings[k] = $(id).value.trim(); continue; }
-      const v = Number($(id).value);
-      if (isFinite(v) && (v > 0 || ["rotSign", "voice", "beeps", "autoAvg", "defocusDir", "refocusAF"].includes(k))) S.settings[k] = v;
+      const el = $(id); if (!el) continue; el.classList.remove("invalid");
+      if (TEXT_SETTINGS.has(k)) continue;
+      const v = Number(el.value);
+      if (!isFinite(v) || !(v > 0 || ZERO_OK.includes(k)) || (k === "nightBright" && (v < 0.2 || v > 1))) { el.classList.add("invalid"); bad.push(el); }
     }
+    if (bad.length) { bad[0].closest("details").open = true; bad[0].focus(); toast(`${bad.length} setting${bad.length > 1 ? "s need" : " needs"} a valid number (highlighted).`, 6000, true); return; }
+    for (const [id, k] of Object.entries(setMap)) { const el = $(id); if (!el) continue; S.settings[k] = TEXT_SETTINGS.has(k) ? el.value.trim() : Number(el.value); }
     store.set("settings", S.settings); $("dlgSettings").close();
+    setNight(isNight());
     if (S.dir) startPolling(); if (S.demo) startDemo(true);
     renderCollimate();
   };
@@ -1368,10 +1618,11 @@ if (typeof module !== "undefined") module.exports = Core;
   function stretchToCanvas(data, w, h, lo, hi) {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const ctx = c.getContext("2d"), id = ctx.createImageData(w, h);
-    const k = 255 / Math.max(hi - lo, 1e-6);
+    const night = isNight(), cap = night ? 160 * (S.settings.nightBright || 1) : 255; // night: red only, capped brightness
+    const k = cap / Math.max(hi - lo, 1e-6);
     for (let i = 0; i < w * h; i++) {
-      const v = Math.max(0, Math.min(255, (data[i] - lo) * k));
-      id.data[4 * i] = id.data[4 * i + 1] = id.data[4 * i + 2] = v; id.data[4 * i + 3] = 255;
+      const v = Math.max(0, Math.min(cap, (data[i] - lo) * k));
+      id.data[4 * i] = v; id.data[4 * i + 1] = id.data[4 * i + 2] = night ? 0 : v; id.data[4 * i + 3] = 255;
     }
     ctx.putImageData(id, 0, 0); return c;
   }
@@ -1389,7 +1640,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
   function canvasMessage(ctx, W, H, msg) {
     ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(0, H / 2 - 50, W, 100);
-    ctx.fillStyle = "#ffb3b3"; ctx.font = "600 26px Segoe UI, sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = col("text"); ctx.font = "600 26px Segoe UI, sans-serif"; ctx.textAlign = "center";
     wrapText(ctx, msg, W / 2, H / 2 - 6, W - 60, 32);
   }
   function wrapText(ctx, text, x, y, maxW, lh) {
@@ -1399,10 +1650,18 @@ if (typeof module !== "undefined") module.exports = Core;
     lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
   }
 
+  function placeholder(ctx, W, H, text) {
+    ctx.save(); ctx.strokeStyle = col("line"); ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
+    const r = Math.min(W, H) * 0.22;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2 - 30, r, 0, 2 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, H / 2 - 30, r * 0.4, 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = col("muted"); ctx.font = "24px Segoe UI, sans-serif"; ctx.textAlign = "center";
+    wrapText(ctx, text, W / 2, H / 2 + r + 20, W - 80, 30); ctx.textAlign = "left";
+  }
   function drawDonut(res, canvasId = "donutCanvas") {
     const cv = $(canvasId), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-    if (!res) return;
+    ctx.fillStyle = col("canvasbg"); ctx.fillRect(0, 0, W, H);
+    if (!res) { placeholder(ctx, W, H, S.dir || S.x?.api?.on ? "Connected – waiting for the first frame" : "No frames yet. Connect NINA on the Setup tab, or try Demo."); return; }
     if (!res.crop) {
       const t = res.thumb, [lo, hi] = percentileStretch(t.data);
       const c = stretchToCanvas(t.data, t.w, t.h, lo, hi), s = Math.min(W / t.w, H / t.h);
@@ -1416,36 +1675,36 @@ if (typeof module !== "undefined") module.exports = Core;
     ctx.imageSmoothingEnabled = s < 3; ctx.drawImage(c, ox, oy, cr.w * s, cr.h * s);
     const X = (x) => ox + (x - cr.x0 + 0.5) * s, Y = (y) => oy + (y - cr.y0 + 0.5) * s;
     if (res.outer) {
-      drawCircle(ctx, X(res.outer.cx), Y(res.outer.cy), res.outer.r * s, "#3fd5e6", 2);
-      ctx.strokeStyle = "#3fd5e6"; ctx.lineWidth = 1.5; const cx = X(res.outer.cx), cy = Y(res.outer.cy);
+      drawCircle(ctx, X(res.outer.cx), Y(res.outer.cy), res.outer.r * s, col("cyan"), 2);
+      ctx.strokeStyle = col("cyan"); ctx.lineWidth = 1.5; const cx = X(res.outer.cx), cy = Y(res.outer.cy);
       ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx, cy + 14); ctx.stroke();
     }
     if (!res.ok) { canvasMessage(ctx, W, H, res.message); return; }
-    drawCircle(ctx, X(res.inner.cx), Y(res.inner.cy), res.inner.r * s, "#ff9d3b", 2);
+    ctx.setLineDash([8, 6]); drawCircle(ctx, X(res.inner.cx), Y(res.inner.cy), res.inner.r * s, col("orange"), 2.5); ctx.setLineDash([]);
     const g = S.settings.arrow;
-    drawArrow(ctx, X(res.outer.cx), Y(res.outer.cy), X(res.outer.cx + g * res.dx), Y(res.outer.cy + g * res.dy), "#ffe14a");
-    ctx.fillStyle = "#8d95a8"; ctx.font = "16px Segoe UI, sans-serif"; ctx.textAlign = "left";
+    drawArrow(ctx, X(res.outer.cx), Y(res.outer.cy), X(res.outer.cx + g * res.dx), Y(res.outer.cy + g * res.dy), col("yellow"));
+    ctx.fillStyle = col("muted"); ctx.font = "18px Segoe UI, sans-serif"; ctx.textAlign = "left";
     ctx.fillText(`This frame: ${pct(res.offsetFrac)} %   ·   arrow ×${g}`, 12, H - 14);
   }
 
   // whole-frame map: where the star sits relative to the centre (for recentring)
   function drawStarPosition() {
     const cv = $("calPosCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = col("canvasbg"); ctx.fillRect(0, 0, W, H);
     const L = S.last, txt = $("calPosText");
     if (!L) { txt.textContent = "Waiting for frames…"; return; }
     const iw = L.img.w, ih = L.img.h, s = Math.min((W - 20) / iw, (H - 20) / ih);
     const ox = (W - iw * s) / 2, oy = (H - ih * s) / 2, cx = ox + (iw * s) / 2, cy = oy + (ih * s) / 2;
-    ctx.strokeStyle = "#2a3044"; ctx.lineWidth = 2; ctx.strokeRect(ox, oy, iw * s, ih * s);
+    ctx.strokeStyle = col("line"); ctx.lineWidth = 2; ctx.strokeRect(ox, oy, iw * s, ih * s);
     // same tolerance the analysis uses: 10 % of the frame width/height
-    ctx.strokeStyle = "#3ecf8e"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.ellipse(cx, cy, 0.1 * iw * s, 0.1 * ih * s, 0, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = "#3fd5e6"; ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12); ctx.stroke();
+    ctx.strokeStyle = col("good"); ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.ellipse(cx, cy, 0.1 * iw * s, 0.1 * ih * s, 0, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = col("cyan"); ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12); ctx.stroke();
     const o = L.res.outer;
     if (!o) { txt.innerHTML = `<span class="warn">No star found</span>`; return; }
     const sx = ox + o.cx * s, sy = oy + o.cy * s, dx = o.cx - iw / 2, dy = o.cy - ih / 2;
     const off = Math.hypot(dx / iw, dy / ih) > 0.1;
-    if (off) drawArrow(ctx, sx, sy, sx + (cx - sx) * 0.85, sy + (cy - sy) * 0.85, "#ffe14a");
-    ctx.fillStyle = off ? "#ff9d3b" : "#3ecf8e"; ctx.beginPath(); ctx.arc(sx, sy, Math.max(6, o.r * s), 0, 2 * Math.PI); ctx.fill();
+    if (off) drawArrow(ctx, sx, sy, sx + (cx - sx) * 0.85, sy + (cy - sy) * 0.85, col("yellow"));
+    ctx.fillStyle = off ? col("orange") : col("good"); ctx.beginPath(); ctx.arc(sx, sy, Math.max(6, o.r * s), 0, 2 * Math.PI); ctx.fill();
     const dist = Math.round(Math.hypot(dx, dy));
     const dir = `${dy < -20 ? "up" : dy > 20 ? "down" : ""}${Math.abs(dy) > 20 && Math.abs(dx) > 20 ? " and " : ""}${dx < -20 ? "left" : dx > 20 ? "right" : ""}`;
     txt.innerHTML = off ? `<span class="warn">Off-centre by ${dist} px</span><br><span class="muted">Star sits ${dir} of centre; move it along the yellow arrow.</span>`
@@ -1463,20 +1722,24 @@ if (typeof module !== "undefined") module.exports = Core;
     el.style.display = ""; el.innerHTML = v.msgs.map((x) => `<div>${x.text}</div>`).join('<div style="height:8px"></div>');
   }
   function drawHistory() {
-    const cv = $("histCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const cv = $("histCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height, L = 44;
+    ctx.fillStyle = col("canvasbg"); ctx.fillRect(0, 0, W, H);
     const d = S.series.slice(-150);
     const ymax = Math.max(8, ...d.map((p) => p.v * 100)) * 1.1;
-    const Y = (v) => H - 10 - (v / ymax) * (H - 20);
-    for (const [v, col] of [[2, "#3ecf8e"], [5, "#f0a43a"]]) { ctx.strokeStyle = col; ctx.setLineDash([6, 6]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke(); }
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI"; ctx.fillText(ymax.toFixed(0) + " %", 6, 18);
+    const Y = (v) => H - 14 - (v / ymax) * (H - 28);
+    ctx.font = "14px Segoe UI"; ctx.lineWidth = 1;
+    for (let g = 0; g <= ymax; g += ymax > 20 ? 10 : ymax > 10 ? 5 : 2) { ctx.strokeStyle = col("panel2"); ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(W, Y(g)); ctx.stroke(); ctx.fillStyle = col("muted"); ctx.fillText(g + " %", 4, Y(g) + 5); }
+    for (const [v, c, lab] of [[2, col("good"), "2 % excellent"], [5, col("warn"), "5 % good"]]) {
+      ctx.strokeStyle = c; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = c; ctx.textAlign = "right"; ctx.fillText(lab, W - 6, Y(v) - 4); ctx.textAlign = "left";
+    }
     if (d.length < 2) return;
-    ctx.strokeStyle = "#6aa8ff"; ctx.lineWidth = 2.5; ctx.beginPath();
-    d.forEach((p, i) => { const x = (i / (d.length - 1)) * (W - 10) + 5; i ? ctx.lineTo(x, Y(p.v * 100)) : ctx.moveTo(x, Y(p.v * 100)); });
+    const X = (i) => L + (i / (d.length - 1)) * (W - L - 6);
+    ctx.strokeStyle = col("yellow"); ctx.lineWidth = 2;
+    d.forEach((p, i) => { if (p.mark) { ctx.beginPath(); ctx.moveTo(X(i), 4); ctx.lineTo(X(i), H - 14); ctx.stroke(); } });
+    ctx.strokeStyle = col("accent"); ctx.lineWidth = 2.5; ctx.beginPath();
+    d.forEach((p, i) => (i ? ctx.lineTo(X(i), Y(p.v * 100)) : ctx.moveTo(X(i), Y(p.v * 100))));
     ctx.stroke();
-    ctx.fillStyle = "#ffe14a";
-    d.forEach((p, i) => { if (p.mark) { const x = (i / (d.length - 1)) * (W - 10) + 5; ctx.fillRect(x - 1, 0, 2, H); } });
   }
 
   // ------------------------------------------------------------------ frame pipeline
@@ -1484,6 +1747,7 @@ if (typeof module !== "undefined") module.exports = Core;
 
   function handleFrame(img, name) {
     frameArrived();
+    S.lastFrameT = Date.now();
     if (S.fieldLive) return fieldFrame(img, name);
     const res = analyse(img);
     S.last = { img, res, name };
@@ -1517,6 +1781,23 @@ if (typeof module !== "undefined") module.exports = Core;
   const mean = (a) => [a.reduce((s, p) => s + p[0], 0) / a.length, a.reduce((s, p) => s + p[1], 0) / a.length];
   const std = (a, m) => [Math.sqrt(a.reduce((s, p) => s + (p[0] - m[0]) ** 2, 0) / a.length), Math.sqrt(a.reduce((s, p) => s + (p[1] - m[1]) ** 2, 0) / a.length)];
 
+  function setMeter(level, on) {
+    // 5 segments: bad / adjust / ok / good / excellent, so the state reads by position too
+    const segs = [...$("meter").children], lit = on ? [1, 2, 3, 4, 5][level] ?? 0 : 0;
+    segs.forEach((el, i) => { el.className = i < lit ? "on m" + Math.min(i, 4) : ""; });
+  }
+  function showInstruction(p, rj) {
+    const t = p.single.turns, frac = Core.fmtTurn(Math.abs(t)).replace(" turn clockwise", "").replace(" turn", "");
+    $("instr").style.display = "flex";
+    $("instrBolt").textContent = p.single.name;
+    $("instrFrac").textContent = frac;
+    $("instrGlyph").textContent = t > 0 ? "↻" : "↺";
+    $("instrDir").textContent = (t > 0 ? "CLOCKWISE" : "ANTICLOCKWISE") + " (from behind)";
+    const combo = p.combo.filter((c) => c.turns).map((c) => `Bolt ${c.name}: ${Core.fmtTurn(c.turns)}`);
+    $("instrMore").style.display = combo.length > 1 ? "" : "none";
+    $("instrCombo").textContent = combo.join(" · ") + (rj.note ? ` (${rj.note})` : "");
+  }
+  function hideInstruction() { $("instr").style.display = "none"; $("instrMore").style.display = "none"; }
   function renderCollimate() {
     const L = S.last, res = L?.res;
     drawDonut(res); drawHistory();
@@ -1534,35 +1815,53 @@ if (typeof module !== "undefined") module.exports = Core;
     }
     $("warnings").textContent = warns.join(" ");
     $("frameInfo").textContent = L ? `${L.name} · frame ${S.frames} · averaging ${n}/${N}${N > S.settings.average ? " (raised for the seeing)" : ""}` : "";
+    $("settleBar").style.width = Math.min(100, (100 * n) / N) + "%";
     renderShape(res);
+    const adv = $("advice");
     if (!n) {
-      $("bigNum").innerHTML = `–<small> %</small>`;
-      $("verdict").textContent = res && !res.ok ? res.message : "Waiting for frames…";
+      $("bigNum").innerHTML = NODATA; $("bigNum").className = "bignum";
+      setMeter(0, false); hideInstruction();
+      $("verdict").textContent = res && !res.ok ? res.message : L ? "Waiting for a usable frame…" : "Waiting for frames…";
       $("verdict").className = "verdict muted";
-      return;
+      adv.innerHTML = !L ? (S.dir || S.x?.api?.on || S.demo ? "Waiting for the first frame…" : "Waiting for frames. Connect NINA on the <b>Setup</b> tab, or try <b>Demo</b>.") : res && !res.ok ? res.message : "Collecting frames – hold still…";
+      updateGlance(); return;
     }
     const m = mean(S.hist), f = Math.hypot(m[0], m[1]), v = Core.verdict(f);
     const sdv = n > 1 ? std(S.hist, m) : [NaN, NaN], unc = Math.hypot(sdv[0], sdv[1]) / Math.sqrt(n);
     $("bigNum").innerHTML = `${pct(f)}<small> %${n > 2 && isFinite(unc) ? ` ± ${(unc * 100).toFixed(1)}` : ""}</small>`;
     $("bigNum").className = "bignum l" + v.level;
+    setMeter(f < 0.02 ? 4 : v.level, n >= Math.min(N, 3));
     $("verdict").textContent = n < N ? `Settling… (${n}/${N} frames)` : v.text;
     $("verdict").className = "verdict " + (n < N ? "muted" : "l" + v.level);
-    const adv = $("advice");
     afterCollimate(f, n, N, null);
-    if (n < Math.min(N, 3)) { adv.innerHTML = "Collecting frames – hold still…"; return; }
-    if (f < 0.02) { adv.innerHTML = "<b>Collimation is excellent.</b> Run the <b>lock-screw check</b> below, then finish with the focused-field check."; announce("star", "Excellent. Leave it there."); return; }
-    if (n >= N && f < 2.5 * unc) { adv.innerHTML = `<b>Within the seeing noise.</b> The offset (${pct(f)} %) isn't clearly bigger than its uncertainty (± ${(unc * 100).toFixed(1)} %), so an adjustment now could make things worse. Keep watching; the app averages more frames when the seeing is poor.`; return; }
-    if (!calReady()) { adv.innerHTML = "The shadow is off-centre (see the yellow arrow). Run <b>Calibrate bolts</b> once and I'll tell you exactly which bolt to turn and by how much."; return; }
+    $("sumReadings").textContent = S.series.length ? `now ${pct(f)} %` + (S.series.some((x) => x.mark) ? ` · ${S.series.filter((x) => x.mark).length} adjustments this session` : "") : "";
+    hideInstruction();
+    if (n < Math.min(N, 3)) { adv.innerHTML = "Collecting frames – hold still…"; updateGlance(); return; }
+    if (f < 0.02) {
+      if (n >= N) S.starExcellentAt = Date.now();
+      adv.innerHTML = "<b>Collimation is excellent.</b> Run the <b>lock-screw check</b> below, then refocus and finish in <b>Field check</b>.";
+      announce("star", "Excellent. Leave it there."); updateGlance(); return;
+    }
+    if (n >= N && f < 2.5 * unc) { adv.innerHTML = `<b>Within the seeing noise.</b> The offset (${pct(f)} %) isn't clearly bigger than its uncertainty (± ${(unc * 100).toFixed(1)} %), so an adjustment now could make things worse. Keep watching; the app averages more frames when the seeing is poor.`; updateGlance(); return; }
+    if (!calReady()) { adv.innerHTML = "The shadow is off-centre (see the yellow arrow). Do the one-time <b>2 · Calibrate</b> step and I'll tell you exactly which bolt to turn and by how much."; updateGlance(); return; }
     const rj = rotatedJ(S.cal);
     const p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
     if (n >= N) announce("star", `Bolt ${p.single.name}, ${Core.spokenTurn(p.single.turns)}.`);
-    const combo = p.combo.filter((c) => c.turns).map((c) => `Bolt ${c.name}: ${Core.fmtTurn(c.turns)}`);
-    adv.innerHTML = (n < N ? `<span class="muted">Provisional – still averaging.</span><br>` : "") +
-      `<b>Turn bolt ${p.single.name} ${Core.fmtTurn(p.single.turns)}</b>` +
-      (combo.length > 1 ? `<div class="muted" style="font-size:17px;margin-top:6px">Or, more precisely: ${combo.join(" · ")}</div>` : "") +
-      `<div class="muted" style="font-size:16px;margin-top:6px">Recentre the star if it moves, then press "I've adjusted".</div>` +
-      (rj.note ? `<div class="muted" style="font-size:15px;margin-top:4px">${rj.note}</div>` : "");
+    showInstruction(p, rj);
+    adv.innerHTML = (n < N ? "<b>Provisional</b> – still averaging. " : "") + `Turn bolt ${p.single.name} as shown, recentre the star if it moves, then press <b>I've adjusted</b>.` + (rj.note ? `<div class="muted" style="font-size:15px;margin-top:4px">${rj.note}</div>` : "");
+    updateGlance();
   }
+  // Glance view: full screen, just the donut and the instruction, for reading from the tube
+  function updateGlance() {
+    if (!$("glance").classList.contains("open")) return;
+    drawDonut(S.last?.res, "glanceCanvas");
+    $("glanceInstr").innerHTML = $("instr").style.display === "none" ? `<div class="advice">${$("advice").innerHTML}</div>` : `<div class="instr">${$("instr").innerHTML}</div>`;
+    $("glanceNum").innerHTML = $("bigNum").innerHTML; $("glanceNum").className = $("bigNum").className;
+    $("glanceVerdict").textContent = $("verdict").textContent; $("glanceVerdict").className = $("verdict").className;
+  }
+  function toggleGlance(on = !$("glance").classList.contains("open")) { $("glance").classList.toggle("open", on); updateGlance(); }
+  $("btnGlance").onclick = () => toggleGlance(true);
+  $("glanceClose").onclick = () => toggleGlance(false);
   $("btnAdjusted").onclick = () => { S.hist = []; S.loggedCycle = false; if (S.series.length) S.series[S.series.length - 1].mark = true; renderCollimate(); };
 
   // single-file analysis
@@ -1592,7 +1891,8 @@ if (typeof module !== "undefined") module.exports = Core;
     const dt = performance.now() - t0;
     setStatus(`Watching ${handle.name} · ${found.length} existing files ignored`, "live");
     if (dt > 1500) toast(`Scanning this folder takes ${(dt / 1000).toFixed(1)} s – pick a more specific folder (e.g. tonight's) for a snappier live view.`, 8000);
-    $("btnReconnect").style.display = "none";
+    $("btnReconnect").style.display = "none"; $("btnReconnect2").style.display = "none";
+    goToNextStep();
     startPolling();
   }
   function startPolling() {
@@ -1653,6 +1953,7 @@ if (typeof module !== "undefined") module.exports = Core;
       const h = await idb.get("dir");
       if (h) {
         const b = $("btnReconnect"); b.textContent = "Reconnect: " + h.name; b.style.display = "";
+        const b2 = $("btnReconnect2"); b2.textContent = "Reconnect to " + h.name; b2.style.display = ""; b2.onclick = () => b.click();
         b.onclick = async () => { if ((await h.requestPermission({ mode: "read" })) === "granted") connect(h); };
       }
     } catch { /* first run */ }
@@ -1668,12 +1969,17 @@ if (typeof module !== "undefined") module.exports = Core;
       S.demo = { off: [0.07, -0.045], J: [ang.map((a) => 0.16 * Math.cos(a)), ang.map((a) => 0.16 * Math.sin(a))], n: 0 };
       S.hist = []; S.series = []; S.frames = 0;
       document.body.classList.add("demo");
-      $("btnDemo").textContent = "Stop demo";
+      $("btnDemo").textContent = "Stop demo"; $("btnDemo").setAttribute("aria-pressed", "true");
       renderDemoBolts();
+      goToNextStep();
     }
     clearInterval(S.demo.timer);
     S.demo.timer = setInterval(() => {
       const R = 40, d = S.demo, seeing = 0.012;
+      if (S.fieldLive) { // focused-field live mode: simulate an in-focus star field whose coma centre follows the bolts
+        const im = Core.synthField({ w: 960, h: 540, n: 260, coma: 5, comaCentre: [d.off[0] * 3, d.off[1] * 3], seed: ++d.n });
+        handleFrame(im, `demo_field_${String(d.n).padStart(4, "0")}.fits`); return;
+      }
       const off = [(d.off[0] + seeing * Core.gauss(Math.random)) * R, (d.off[1] + seeing * Core.gauss(Math.random)) * R];
       const img = Core.synthDonut({ w: 480, h: 360, R, offset: off, seed: ++d.n, seeing: 1.3 + Math.random() * 0.8, cx: 240 + Core.gauss(Math.random), cy: 180 + Core.gauss(Math.random) });
       handleFrame(img, `demo_${String(d.n).padStart(4, "0")}.fits`);
@@ -1683,9 +1989,16 @@ if (typeof module !== "undefined") module.exports = Core;
   function stopDemo() {
     if (!S.demo) return;
     clearInterval(S.demo.timer); S.demo = null;
-    document.body.classList.remove("demo"); $("btnDemo").textContent = "Demo mode";
+    document.body.classList.remove("demo"); $("btnDemo").textContent = "Demo"; $("btnDemo").setAttribute("aria-pressed", "false");
+    restoreRealData();
     S.hist = []; S.series = []; S.frames = 0; S.last = null; renderCollimate();
     setStatus("Not connected", "");
+  }
+  // Demo mode works on in-memory copies; put the real saved data back afterwards.
+  function restoreRealData() {
+    S.cal = store.get("cal", null);
+    if (S.x) { S.x.history = store.get("history", []); S.x.drift = store.get("drift", []); S.x.comaCal = store.get("calComa", null); S.x.tiltCal = store.get("calTilt", null); }
+    try { renderCalTable(); } catch { /* not ready */ }
   }
   function demoTurn(bolt, turns) {
     if (!S.demo) return;
@@ -1701,6 +2014,8 @@ if (typeof module !== "undefined") module.exports = Core;
   // ------------------------------------------------------------------ calibration
   const calReady = () => !!(S.cal && S.cal.J && S.cal.J.flat().every(isFinite));
   function renderCalTable() {
+    $("btnCalClear").disabled = !calReady(); $("btnCalExport").disabled = !calReady();
+    $("markCalibrate").textContent = calReady() ? " ✓" : "";
     if (!calReady()) { $("calTable").innerHTML = "None yet – bolt instructions are unavailable until you calibrate."; return; }
     const J = S.cal.J;
     $("calTable").innerHTML = `<table><tr><th>Bolt</th><th>Shadow moves per ¼ turn clockwise</th><th>Direction</th></tr>` +
@@ -1721,8 +2036,9 @@ if (typeof module !== "undefined") module.exports = Core;
       else { const m = mean(c.vals), sd = std(c.vals, m); c.resolve({ m, sd, se: sd.map((x) => x / Math.sqrt(c.vals.length)) }); }
     }
   }
+  const haveSource = () => !!(S.dir || S.demo || S.x?.api?.on || S.replaying);
   const measure = (onProgress) => new Promise((resolve, reject) => {
-    if (!S.dir && !S.demo) { reject(new Error("Connect your NINA folder (or start Demo mode) first.")); return; }
+    if (!haveSource()) { reject(new Error("Connect NINA (folder or API) on the Setup tab, or start Demo mode, first.")); return; }
     S.collector = { need: S.settings.average, vals: [], tries: 0, resolve, reject, onProgress };
   });
 
@@ -1740,17 +2056,21 @@ if (typeof module !== "undefined") module.exports = Core;
     $("btnCalStart").style.display = W ? "none" : "";
     $("btnCalAction").style.display = W ? "" : "none";
     $("btnCalCancel").style.display = W ? "" : "none";
-    if (!W) { $("calSteps").innerHTML = ""; return; }
+    $("calStepsFold").style.display = W ? "" : "none";
+    if (!W) { $("calSteps").innerHTML = ""; renderCalTable(); return; }
+    $("calStepsSummary").textContent = `Step ${W.i + 1} of ${W.steps.length} · ${W.steps[W.i].label}`;
     $("calSteps").innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
+    if (!W.busy) { $("calProgress").style.width = "0"; $("calProgressText").textContent = W.steps[W.i].kind === "base" ? "Waiting for you – click Measure when the star is centred." : `Waiting for you – ${W.steps[W.i].label.toLowerCase()}, then Measure.`; }
     $("calInstruction").innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
     $("btnCalAction").disabled = W.busy;
-    $("btnCalAction").textContent = W.busy ? "Measuring…" : "Measure";
+    $("btnCalAction").innerHTML = W.busy ? "Measuring…" : "Measure <kbd>Space</kbd>";
   }
   $("btnCalStart").onclick = () => {
-    if (!S.dir && !S.demo) { toast("Connect your NINA folder (or start Demo mode) first."); return; }
+    if (!haveSource()) { toast("Connect NINA (folder or API) on the Setup tab, or start Demo mode, first."); return; }
     const turn = S.settings.turn;
-    S.wiz = { steps: wizSteps(turn), i: 0, turn, J: [[NaN, NaN, NaN], [NaN, NaN, NaN]], base: null, busy: false };
+    S.wiz = { steps: wizSteps(turn), i: 0, turn, J: [[NaN, NaN, NaN], [NaN, NaN, NaN]], base: null, busy: false, note: S.demo && calReady() ? "Demo mode: this practice calibration won't replace your saved one." : "" };
     renderWizard();
+    $("btnCalAction").focus();
   };
   $("btnCalCancel").onclick = () => { S.wiz = null; S.collector = null; $("calProgress").style.width = "0"; $("calProgressText").textContent = ""; $("calInstruction").textContent = "Calibration cancelled."; renderWizard(); };
   $("btnCalAction").onclick = async () => {
@@ -1781,7 +2101,7 @@ if (typeof module !== "undefined") module.exports = Core;
     if (S.wiz) S.wiz.busy = false;
     renderWizard(); renderCollimate();
   };
-  $("btnCalClear").onclick = () => { if (confirm("Clear the saved calibration?")) { S.cal = null; store.set("cal", null); renderCalTable(); renderCollimate(); } };
+  $("btnCalClear").onclick = async () => { if (await askConfirm("Clear the saved bolt calibration?\nYou'd need to recalibrate before getting bolt instructions.", "Clear", true)) { S.cal = null; store.set("cal", null); renderCalTable(); renderCollimate(); } };
   $("btnCalExport").onclick = () => {
     if (!calReady()) { toast("Nothing to export yet."); return; }
     const a = document.createElement("a");
@@ -1808,6 +2128,7 @@ if (typeof module !== "undefined") module.exports = Core;
         (isFinite(rep.radial) ? ` · radial score <b>${rep.radial.toFixed(2)}</b>` : "") : "");
     $("fieldGrid").innerHTML = rep.gridFwhm.length ? rep.gridFwhm.flatMap((row, j) => row.map((v, i) => `<div><b>${isFinite(v) ? v.toFixed(2) : "–"}</b><span class="muted">px · e ${isFinite(rep.gridEcc[j][i]) ? rep.gridEcc[j][i].toFixed(2) : "–"}</span></div>`)).join("") : "";
     $("fieldDiag").innerHTML = rep.diagnosis.map((d) => `<li>${d}</li>`).join("");
+    $("tab-field").classList.add("has-data");
   }
   function drawField(img, stars, rep) {
     const cv = $("fieldCanvas"), b = Math.max(1, Math.ceil(img.w / 1200));
@@ -1815,21 +2136,21 @@ if (typeof module !== "undefined") module.exports = Core;
     cv.width = t.w; cv.height = t.h;
     const ctx = cv.getContext("2d"), [lo, hi] = percentileStretch(t.data, 5, 99.5);
     ctx.drawImage(stretchToCanvas(t.data, t.w, t.h, lo, lo + (hi - lo) * 0.6), 0, 0);
-    ctx.strokeStyle = "rgba(106,168,255,.4)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = col("line"); ctx.lineWidth = 1;
     for (const f of [1 / 3, 2 / 3]) { ctx.beginPath(); ctx.moveTo(f * t.w, 0); ctx.lineTo(f * t.w, t.h); ctx.moveTo(0, f * t.h); ctx.lineTo(t.w, f * t.h); ctx.stroke(); }
-    const L = 0.05 * t.w; ctx.strokeStyle = "#ff9d3b"; ctx.lineWidth = 2;
+    const L = 0.05 * t.w; ctx.strokeStyle = col("orange"); ctx.lineWidth = 2;
     for (const s of stars) {
       const x = s.x / b, y = s.y / b, dx = Math.cos(s.angle) * s.ecc * L / 2, dy = Math.sin(s.angle) * s.ecc * L / 2;
       ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
     }
     // frame centre + coma centre
     const cx = t.w / 2, cy = t.h / 2;
-    ctx.strokeStyle = "#3fd5e6"; ctx.lineWidth = 2;
+    ctx.strokeStyle = col("cyan"); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(cx - 18, cy); ctx.lineTo(cx + 18, cy); ctx.moveTo(cx, cy - 18); ctx.lineTo(cx, cy + 18); ctx.stroke();
     const c = rep && rep.coma;
     if (c && c.usable) {
       const px = c.cxPix / b, py = c.cyPix / b;
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+      ctx.strokeStyle = col("white"); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(px, py, 0.03 * t.w, 0, 2 * Math.PI); ctx.stroke();
       ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke(); ctx.setLineDash([]);
     }
@@ -1916,13 +2237,13 @@ if (typeof module !== "undefined") module.exports = Core;
     ctx.drawImage(src, x0, y0, cw, ch, 0, 0, cv.width, cv.height);
     ctx.save(); ctx.scale(k, k); ctx.translate(-x0, -y0);
     const lw = Math.max(1.5, 2.5 / k * (cv.width / 500));
-    if (r.outer) drawCircle(ctx, r.outer.cx, r.outer.cy, r.outer.r, "#3fd5e6", lw);
-    if (r.primary) drawCircle(ctx, r.primary.cx, r.primary.cy, r.primary.r, "#7CFC00", lw);
-    if (r.shadow) drawCircle(ctx, r.shadow.cx, r.shadow.cy, r.shadow.r, "#ff9d3b", lw);
+    if (r.outer) drawCircle(ctx, r.outer.cx, r.outer.cy, r.outer.r, col("cyan"), lw);
+    if (r.primary) drawCircle(ctx, r.primary.cx, r.primary.cy, r.primary.r, col("lime"), lw);
+    if (r.shadow) drawCircle(ctx, r.shadow.cx, r.shadow.cy, r.shadow.r, col("orange"), lw);
     if (r.ok && D.ref) { // where the circles should sit according to the reference
       const px = r.outer.cx + D.ref.sec[0] * r.outer.r, py = r.outer.cy + D.ref.sec[1] * r.outer.r;
-      dashedCircle(ctx, px, py, r.primary.r, "#7CFC00", lw * 0.7);
-      dashedCircle(ctx, px + D.ref.pri[0] * r.primary.r, py + D.ref.pri[1] * r.primary.r, r.shadow.r, "#ff9d3b", lw * 0.7);
+      dashedCircle(ctx, px, py, r.primary.r, col("lime"), lw * 0.7);
+      dashedCircle(ctx, px + D.ref.pri[0] * r.primary.r, py + D.ref.pri[1] * r.primary.r, r.shadow.r, col("orange"), lw * 0.7);
     }
     ctx.restore();
     if (!r.ok) canvasMessage(ctx, cv.width, cv.height, r.message);
@@ -1960,7 +2281,7 @@ if (typeof module !== "undefined") module.exports = Core;
       const ml = moveList(rx, SEC, "screw");
       if (n >= N && ml.length) announce("day", ml.map((t) => t.replace(/<[^>]+>/g, "")).join(". Then ") + ".");
       $("daySecAdvice").innerHTML = ml.length ? ml.map((t, i) => `${i + 1}. ${t}`).join("<br>") +
-        `<div class="muted" style="font-size:15px;margin-top:6px">Small moves. If a screw won't tighten, loosen the others a touch first. Then press "Restart average".</div>` : "Within one step of perfect – leave it.";
+        `<div class="muted" style="font-size:15px;margin-top:6px">Small moves. If a screw won't tighten, loosen the others a touch first. Then press "Reset average".</div>` : "Within one step of perfect – leave it.";
     }
     // primary advice
     if (!D.ref) $("dayPriAdvice").innerHTML = "Save a known-good reference after a star test to judge the primary in daylight. Until then, set the secondary here and finish the primary on a star (or an artificial star).";
@@ -1974,19 +2295,20 @@ if (typeof module !== "undefined") module.exports = Core;
     }
   }
   $("btnDayReset").onclick = () => { D.hist = []; D.logged = false; renderDay(); };
-  $("btnDayRef").onclick = () => {
+  $("btnDayRef").onclick = async () => {
     if (D.hist.length < 3) { toast("Need a few good frames first."); return; }
-    if (!confirm("Save the current view as the known-good reference?\n\nOnly do this right after a star test says collimation is excellent.")) return;
+    if (!await askConfirm("Save the current view as the known-good reference?\n\nOnly do this right after a star test says collimation is excellent.")) return;
     D.ref = { sec: mean(D.hist.map((v) => v.sec)), pri: mean(D.hist.map((v) => v.pri)), date: Date.now() };
     store.set("dayRef", D.ref); D.hist = []; renderDay(); drawDay(); toast("Reference saved.");
   };
-  $("btnDayRefClear").onclick = () => { if (confirm("Clear the reference?")) { D.ref = null; store.set("dayRef", null); renderDay(); drawDay(); } };
+  $("btnDayRefClear").onclick = async () => { if (await askConfirm("Clear the known-good reference?", "Clear", true)) { D.ref = null; store.set("dayRef", null); renderDay(); drawDay(); } };
 
   // --- sources: live camera, folder of images, simulated (demo)
   function stopDaySources() {
     clearInterval(D.grabTimer); D.grabTimer = null;
     clearInterval(D.pollTimer); D.pollTimer = null; D.dir = null;
     if (D.stream) { D.stream.getTracks().forEach((t) => t.stop()); D.stream = null; }
+    if (D.sim) { D.ref = store.get("dayRef", null); D.cal = { sec: store.get("calSec", null), pri: store.get("calPriDay", null) }; document.body.classList.remove("sim"); }
     D.sim = null; D.hist = [];
     $("btnDayCam").textContent = "Start camera";
   }
@@ -2046,6 +2368,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
   function startDaySim() {
     const rot = Math.random() * 2 * Math.PI, mk = (g, rr) => { const a = [90, 210, 330].map((x) => (x * Math.PI) / 180 + rr); return [a.map((x) => g * Math.cos(x)), a.map((x) => g * Math.sin(x))]; };
+    document.body.classList.add("sim");
     D.sim = { sec: [0.06, -0.04], pri: [0.12, 0.03], Js: mk(0.25, rot), Jp: mk(0.3, rot + 1), n: 0 };
     D.grabTimer = setInterval(() => {
       const s = D.sim; if (!s) return;
@@ -2095,6 +2418,7 @@ if (typeof module !== "undefined") module.exports = Core;
     });
     D.wiz = { kind, key: sec ? "sec" : "pri", steps, i: 0, turn, J: [[NaN, NaN, NaN], [NaN, NaN, NaN]], base: null, busy: false, note: "" };
     renderDayWizard();
+    $("btnDayCalAction").focus();
   }
   function renderDayWizard() {
     const W = D.wiz;
@@ -2103,7 +2427,9 @@ if (typeof module !== "undefined") module.exports = Core;
     $("btnDayCalSec").disabled = $("btnDayCalPri").disabled = !!W;
     $("dayCalStatus").innerHTML = `Secondary screws: ${calOk(D.cal.sec) ? "<span class='l3'>calibrated</span> " + new Date(D.cal.sec.date).toLocaleDateString() : "not calibrated"}<br>` +
       `Primary bolts (daytime): ${calOk(D.cal.pri) ? "<span class='l3'>calibrated</span> " + new Date(D.cal.pri.date).toLocaleDateString() : "not calibrated"}`;
+    $("dayCalStepsFold").style.display = W ? "" : "none";
     if (!W) { $("dayCalSteps").innerHTML = ""; return; }
+    $("dayCalStepsSummary").textContent = `Step ${W.i + 1} of ${W.steps.length} · ${W.steps[W.i].label}`;
     $("dayCalSteps").innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
     $("dayCalInstruction").innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
     $("btnDayCalAction").disabled = W.busy; $("btnDayCalAction").textContent = W.busy ? "Measuring…" : "Measure";
@@ -2153,21 +2479,23 @@ if (typeof module !== "undefined") module.exports = Core;
   // ------------------------------------------------------------------ generic step wizard
   function makeWizard(hostId) {
     const host = $(hostId);
-    host.innerHTML = `<ul class="steps" style="margin-top:10px"></ul><div class="stepcard" style="display:none"></div>
+    host.innerHTML = `<details class="stepfold" style="margin-top:10px;display:none"><summary></summary><ul class="steps"></ul></details><div class="stepcard" style="display:none"></div>
       <div class="progress" style="display:none"><div></div></div><div class="muted wz-pt" style="margin-top:6px"></div>
-      <div class="row" style="display:none"><button class="primary big wz-act">Measure</button><button class="wz-cancel">Cancel</button></div>`;
+      <div class="row sticky-actions" style="display:none"><button class="primary big wz-act">Measure</button><button class="wz-cancel">Cancel</button></div>`;
     const q = (sel) => host.querySelector(sel);
-    const el = { steps: q(".steps"), card: q(".stepcard"), prog: q(".progress"), bar: q(".progress>div"), pt: q(".wz-pt"), row: q(".row"), act: q(".wz-act"), cancel: q(".wz-cancel") };
+    const el = { fold: q(".stepfold"), sum: q(".stepfold summary"), steps: q(".steps"), card: q(".stepcard"), prog: q(".progress"), bar: q(".progress>div"), pt: q(".wz-pt"), row: q(".row"), act: q(".wz-act"), cancel: q(".wz-cancel") };
     const W = {
       active: false, steps: [], i: 0, busy: false, note: "", ctx: {}, onDone: null, onCancel: null,
-      start(steps, onDone, onCancel) { Object.assign(W, { active: true, steps, i: 0, busy: false, note: "", ctx: {}, onDone, onCancel }); render(); },
+      start(steps, onDone, onCancel) { Object.assign(W, { active: true, steps, i: 0, busy: false, note: "", ctx: {}, onDone, onCancel }); render(); el.act.focus(); },
       progress(frac, text) { el.bar.style.width = 100 * frac + "%"; el.pt.textContent = text || ""; },
     };
     function render() {
       const on = W.active;
-      el.row.style.display = el.prog.style.display = on ? "" : "none";
+      el.row.style.display = el.prog.style.display = el.fold.style.display = on ? "" : "none";
       if (!on) { el.steps.innerHTML = ""; el.pt.textContent = ""; return; }
       el.card.style.display = "";
+      el.sum.textContent = `Step ${W.i + 1} of ${W.steps.length} · ${W.steps[W.i].label}`;
+      if (!W.busy) { el.bar.style.width = "0"; el.pt.textContent = "Waiting for you – then press Measure (or Space)."; }
       el.steps.innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
       el.card.innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
       el.act.disabled = W.busy;
@@ -2272,8 +2600,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
   $("btnAudio").onclick = () => {
     X.audio.on = !X.audio.on;
-    $("btnAudio").textContent = "Audio: " + (X.audio.on ? "on" : "off");
-    $("btnAudio").classList.toggle("primary", X.audio.on);
+    $("btnAudio").setAttribute("aria-pressed", X.audio.on);
     if (X.audio.on) { audioCtx().resume(); X.audio.last = {}; speak("Audio on. I'll read out each adjustment."); beepLoop(); }
     else if (window.speechSynthesis) speechSynthesis.cancel();
   };
@@ -2281,7 +2608,7 @@ if (typeof module !== "undefined") module.exports = Core;
   // ------------------------------------------------------------------ history log
   function logHistory(e) {
     const h = S.last?.img?.hdr ? Core.headerInfo(S.last.img.hdr) : {};
-    X.history.push({ t: Date.now(), alt: h.alt ?? null, temp: h.temp ?? null, ...e });
+    X.history.push({ t: Date.now(), alt: h.alt ?? null, temp: h.temp ?? null, src: S.demo || S.day?.sim ? "demo" : S.replaying ? "replay" : "live", ...e });
     if (X.history.length > 3000) X.history.splice(0, X.history.length - 3000);
     store.set("history", X.history);
     if (tabActive("history")) renderHistory();
@@ -2303,21 +2630,21 @@ if (typeof module !== "undefined") module.exports = Core;
     const f = $("histFilter").value, rows = X.history.filter((e) => !f || e.type === f).slice().reverse();
     $("histTable").innerHTML = rows.length ? `<table><tr><th>When</th><th>What</th><th>Result</th><th>Details</th></tr>${rows.slice(0, 400).map(histRow).join("")}</table>` : `<div class="muted">Nothing logged yet. Settled readings, checks and calibrations are recorded automatically.</div>`;
     const cv = $("histLogCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = col("canvasbg"); ctx.fillRect(0, 0, W, H);
     const pts = X.history.filter((e) => ["collimate", "coma", "lock", "day"].includes(e.type));
-    if (pts.length < 1) { ctx.fillStyle = "#8d95a8"; ctx.font = "18px Segoe UI"; ctx.fillText("No readings yet", 20, 40); return; }
+    if (pts.length < 1) { ctx.fillStyle = col("muted"); ctx.font = "18px Segoe UI"; ctx.fillText("No readings yet", 20, 40); return; }
     const t0 = Math.min(...pts.map((e) => e.t)), t1 = Math.max(...pts.map((e) => e.t), t0 + 3600e3);
     const val = (e) => (e.type === "lock" ? e.after : e.type === "day" ? e.sec : e.offset) * 100;
     const ymax = Math.max(6, ...pts.map(val).filter(isFinite)) * 1.1;
     const X_ = (t) => 50 + ((t - t0) / (t1 - t0)) * (W - 70), Y_ = (v) => H - 30 - (v / ymax) * (H - 50);
-    for (const [v, col] of [[2, "#3ecf8e"], [5, "#f0a43a"]]) { ctx.strokeStyle = col; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(50, Y_(v)); ctx.lineTo(W - 20, Y_(v)); ctx.stroke(); }
-    ctx.setLineDash([]); ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI";
+    for (const [v, c] of [[2, col("good")], [5, col("warn")]]) { ctx.strokeStyle = c; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(50, Y_(v)); ctx.lineTo(W - 20, Y_(v)); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.fillStyle = col("muted"); ctx.font = "14px Segoe UI";
     ctx.fillText(ymax.toFixed(0) + " %", 6, 20); ctx.fillText("0", 30, H - 30);
     ctx.fillText(new Date(t0).toLocaleDateString(), 50, H - 8); ctx.textAlign = "right"; ctx.fillText(new Date(t1).toLocaleDateString(), W - 20, H - 8); ctx.textAlign = "left";
-    const colors = { collimate: "#6aa8ff", coma: "#ffffff", lock: "#ff9d3b", day: "#3fd5e6" };
+    const colors = { collimate: col("accent"), coma: col("white"), lock: col("orange"), day: col("cyan") };
     for (const e of pts) { const v = val(e); if (!isFinite(v)) continue; ctx.fillStyle = colors[e.type]; ctx.beginPath(); ctx.arc(X_(e.t), Y_(v), 5, 0, 2 * Math.PI); ctx.fill(); }
     let lx = 60; ctx.font = "14px Segoe UI";
-    for (const [k, lab] of [["collimate", "star"], ["coma", "focused field"], ["lock", "after locking"], ["day", "daytime secondary"]]) { ctx.fillStyle = colors[k]; ctx.fillRect(lx, 10, 12, 12); ctx.fillStyle = "#8d95a8"; ctx.fillText(lab, lx + 18, 21); lx += ctx.measureText(lab).width + 50; }
+    for (const [k, lab] of [["collimate", "star"], ["coma", "focused field"], ["lock", "after locking"], ["day", "daytime secondary"]]) { ctx.fillStyle = colors[k]; ctx.fillRect(lx, 10, 12, 12); ctx.fillStyle = col("muted"); ctx.fillText(lab, lx + 18, 21); lx += ctx.measureText(lab).width + 50; }
   }
   function download(name, text, type) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
@@ -2339,7 +2666,7 @@ if (typeof module !== "undefined") module.exports = Core;
     } catch (err) { toast("Import failed: " + err.message); }
     e.target.value = "";
   };
-  $("btnHistClear").onclick = () => { if (confirm("Delete all history entries?")) { X.history = []; store.set("history", []); renderHistory(); } };
+  $("btnHistClear").onclick = async () => { if (await askConfirm("Delete all history entries? This can't be undone.", "Delete", true)) { X.history = []; store.set("history", []); renderHistory(); } };
 
   // ------------------------------------------------------------------ star collimation hooks: drift + logging
   function onDonut(res, img) {
@@ -2369,22 +2696,22 @@ if (typeof module !== "undefined") module.exports = Core;
   function renderDrift() {
     store.set("drift", X.drift);
     const cv = $("driftCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = col("canvasbg"); ctx.fillRect(0, 0, W, H);
     const d = X.drift, out = [];
     const panel = (key, x0, label, unit, minRange, per) => {
       const pts = d.filter((p) => p[key] != null), pw = W / 2 - 20;
-      ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI"; ctx.fillText(label, x0 + 6, 18);
+      ctx.fillStyle = col("muted"); ctx.font = "14px Segoe UI"; ctx.fillText(label, x0 + 6, 18);
       if (pts.length < 3) { ctx.fillText("not enough data yet", x0 + 6, 40); return; }
       const xs = pts.map((p) => p[key]), lo = Math.min(...xs), hi = Math.max(...xs), span = Math.max(hi - lo, 1e-6);
       const ys = pts.flatMap((p) => [p.nx, p.ny]).map((v) => v * 100), ym = Math.max(5, ...ys.map(Math.abs)) * 1.1;
       const X_ = (v) => x0 + 30 + ((v - lo) / span) * (pw - 40), Y_ = (v) => H / 2 + 10 - (v / ym) * (H / 2 - 30);
-      ctx.strokeStyle = "#2a3044"; ctx.beginPath(); ctx.moveTo(x0 + 30, Y_(0)); ctx.lineTo(x0 + pw, Y_(0)); ctx.stroke();
+      ctx.strokeStyle = col("line"); ctx.beginPath(); ctx.moveTo(x0 + 30, Y_(0)); ctx.lineTo(x0 + pw, Y_(0)); ctx.stroke();
       ctx.fillText(`${lo.toFixed(0)}${unit}`, x0 + 26, H - 6); ctx.textAlign = "right"; ctx.fillText(`${hi.toFixed(0)}${unit}`, x0 + pw, H - 6); ctx.textAlign = "left";
-      for (const p of pts) { ctx.fillStyle = "#3fd5e6"; ctx.fillRect(X_(p[key]) - 2, Y_(p.nx * 100) - 2, 4, 4); ctx.fillStyle = "#ff9d3b"; ctx.fillRect(X_(p[key]) - 2, Y_(p.ny * 100) - 2, 4, 4); }
-      if (hi - lo < minRange) { ctx.fillStyle = "#8d95a8"; ctx.fillText(`need ≥ ${minRange}${unit} range for a trend`, x0 + 6, 38); return; }
+      for (const p of pts) { ctx.fillStyle = col("cyan"); ctx.fillRect(X_(p[key]) - 2, Y_(p.nx * 100) - 2, 4, 4); ctx.fillStyle = col("orange"); ctx.fillRect(X_(p[key]) - 2, Y_(p.ny * 100) - 2, 4, 4); }
+      if (hi - lo < minRange) { ctx.fillStyle = col("muted"); ctx.fillText(`need ≥ ${minRange}${unit} range for a trend`, x0 + 6, 38); return; }
       const fx = linfit(xs, pts.map((p) => p.nx)), fy = linfit(xs, pts.map((p) => p.ny));
       if (!fx || !fy) return;
-      for (const [f, col] of [[fx, "#3fd5e6"], [fy, "#ff9d3b"]]) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X_(lo), Y_((f.icpt + f.slope * lo) * 100)); ctx.lineTo(X_(hi), Y_((f.icpt + f.slope * hi) * 100)); ctx.stroke(); }
+      for (const [f, c] of [[fx, col("cyan")], [fy, col("orange")]]) { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X_(lo), Y_((f.icpt + f.slope * lo) * 100)); ctx.lineTo(X_(hi), Y_((f.icpt + f.slope * hi) * 100)); ctx.stroke(); }
       out.push({ key, shift: Math.hypot(fx.slope, fy.slope) * per });
     };
     panel("alt", 0, "Shadow offset vs altitude (cyan x, orange y)", "°", 10, 30);
@@ -2394,13 +2721,15 @@ if (typeof module !== "undefined") module.exports = Core;
       if (o.key === "alt") msgs.push(o.shift > 0.03 ? `<span class="warn">Collimation shifts about ${(o.shift * 100).toFixed(1)} % per 30° of altitude.</span> The primary is probably moving in its cell: check the mirror clips and lateral supports, and collimate near your usual imaging altitude.` : `Stable with altitude (${(o.shift * 100).toFixed(1)} % per 30°).`);
       if (o.key === "temp") msgs.push(o.shift > 0.02 ? `<span class="warn">Collimation changes about ${(o.shift * 100).toFixed(1)} % per 5 °C.</span> Let the scope cool fully, fan on, before collimating.` : `Stable with temperature (${(o.shift * 100).toFixed(1)} % per 5 °C).`);
     }
+    $("sumDrift").textContent = d.length < 3 ? "needs frames from several altitudes" : `${d.length} frames` + (out.find((o) => o.key === "alt") ? ` · ${(out.find((o) => o.key === "alt").shift * 100).toFixed(1)} % per 30° altitude` : "");
+    $("driftCanvas").style.display = d.length < 3 ? "none" : "";
     $("driftSummary").innerHTML = (msgs.length ? msgs.join("<br>") : "Collecting data. Collimate at a few different altitudes to see whether the primary shifts.") + `<br><span class="muted">${d.length} frames logged.</span>`;
   }
-  $("btnDriftClear").onclick = () => { if (confirm("Clear drift data?")) { X.drift = []; store.set("drift", []); renderDrift(); } };
+  $("btnDriftClear").onclick = async () => { if (await askConfirm("Clear the drift data?", "Clear", true)) { X.drift = []; store.set("drift", []); renderDrift(); } };
 
   // ------------------------------------------------------------------ lock-screw check
   $("btnLockStart").onclick = () => {
-    if (!S.dir && !S.demo) { toast("Connect your NINA folder (or start Demo mode) first."); return; }
+    if (!haveSource()) { toast("Connect NINA (folder or API) on the Setup tab, or start Demo mode, first."); return; }
     const W = X.wiz.lock;
     const m = () => measure((f, t) => W.progress(f, t));
     W.start([
@@ -2409,6 +2738,7 @@ if (typeof module !== "undefined") module.exports = Core;
     ], (c) => {
       const b = c.before.m, a = c.after.m, ch = Math.hypot(a[0] - b[0], a[1] - b[1]), fa = Math.hypot(...a), fb = Math.hypot(...b);
       logHistory({ type: "lock", change: ch, before: fb, after: fa });
+      $("sumLock").textContent = `last run ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}: shift ${fmtPct(ch)}`;
       S.hist = []; S.loggedCycle = false;
       const noise = 2.5 * Math.hypot(Math.max(...c.before.se), Math.max(...c.after.se));
       if (ch < Math.max(0.008, noise)) return `<b class="l3">Locks didn't move anything</b> (change ${fmtPct(ch)}). You're done.`;
@@ -2426,9 +2756,9 @@ if (typeof module !== "undefined") module.exports = Core;
   }
   $("btnFieldLive").onclick = () => {
     S.fieldLive = !S.fieldLive;
-    $("btnFieldLive").textContent = S.fieldLive ? "Live: ON – click to stop" : "Live: analyse every new frame";
-    $("btnFieldLive").classList.toggle("primary", !S.fieldLive);
-    $("btnFieldLive").style.background = S.fieldLive ? "#1d7a52" : "";
+    $("btnFieldLive").textContent = S.fieldLive ? "Live: on – click to stop" : "Live: analyse every new frame";
+    $("btnFieldLive").setAttribute("aria-pressed", S.fieldLive);
+    X.fieldT = 0;
     X.coma = []; X.tilt = []; X.comaLogged = false;
     toast(S.fieldLive ? "Live focused-field mode: new frames now go to the Field check tab (not the donut view)." : "Live focused-field mode off: frames go to the Collimate tab again.", 6000);
     updateNinaLabel();
@@ -2436,8 +2766,9 @@ if (typeof module !== "undefined") module.exports = Core;
   const fieldN = () => Math.max(3, Math.round(S.settings.average / 2));
   function onFieldReport(rep, img, name) {
     const c = rep.coma, t = rep.tiltPlane, live = S.fieldLive;
-    if (c && c.usable) { X.coma.push([c.px, c.py]); while (X.coma.length > fieldN()) X.coma.shift(); }
-    if (t) { X.tilt.push([t.tx, t.ty]); while (X.tilt.length > fieldN()) X.tilt.shift(); }
+    if (c && c.usable) { X.coma.push([c.px, c.py]); while (X.coma.length > fieldN()) X.coma.shift(); X.comaT = Date.now(); }
+    X.fieldT = Date.now(); X.lastFieldOk = !!(c && c.usable);
+    if (t) { X.tilt.push([t.tx, t.ty]); while (X.tilt.length > fieldN()) X.tilt.shift(); X.tiltT = Date.now(); }
     if (X.fieldCollector) feedFieldCollector(rep);
     if (!live) logHistory({ type: "field", fwhm: rep.centre, tilt: t ? t.mag : null, coma: c && c.usable ? c.offsetFrac : null, name });
     renderComa(rep); renderTilt();
@@ -2464,7 +2795,7 @@ if (typeof module !== "undefined") module.exports = Core;
     const rj = rotatedJ(X.comaCal), p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
     const combo = p.combo.filter((x) => x.turns).map((x) => `Bolt ${x.name}: ${Core.fmtTurn(x.turns)}`);
     $("comaAdvice").innerHTML = `<b>Turn bolt ${p.single.name} ${Core.fmtTurn(p.single.turns)}</b>` + (combo.length > 1 ? `<div class="muted" style="font-size:16px;margin-top:6px">Or: ${combo.join(" · ")}</div>` : "") +
-      `<div class="muted" style="font-size:15px;margin-top:6px">Refocus if needed, then press "Restart average". ${rj.note}</div>`;
+      `<div class="muted" style="font-size:15px;margin-top:6px">Refocus if needed, then press "Reset average". ${rj.note}</div>`;
     if (n >= N) announce("coma", `Bolt ${p.single.name}, ${Core.spokenTurn(p.single.turns)}.`);
   }
   function renderTilt() {
@@ -2631,7 +2962,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function apiStop(quiet) {
     if (!X.api.on) return;
     clearInterval(X.api.timer); X.api.on = false;
-    $("btnConnectApi").textContent = "Connect via NINA API"; $("btnConnectApi").classList.remove("primary");
+    $("btnConnectApi").textContent = "NINA API"; $("btnConnectApi").setAttribute("aria-pressed", "false"); $("btnConnectApi").classList.remove("primary");
     if (!quiet) setStatus("Not connected", "");
   }
   async function apiStart() {
@@ -2647,8 +2978,9 @@ if (typeof module !== "undefined") module.exports = Core;
     clearInterval(S.pollTimer); S.dir = null;
     S.hist = []; S.series = []; S.frames = 0; S.last = null;
     X.api.on = true; X.api.fails = 0; X.api.newestFirst = null;
-    $("btnConnectApi").textContent = "Disconnect NINA API"; $("btnConnectApi").classList.add("primary");
+    $("btnConnectApi").textContent = "Disconnect API"; $("btnConnectApi").setAttribute("aria-pressed", "true"); $("btnConnectApi").classList.add("primary");
     setStatus(`NINA API (${S.settings.ninaHost}) · waiting for the next frame`, "live");
+    goToNextStep();
     X.api.timer = setInterval(apiPoll, Math.max(500, S.settings.poll));
   }
   async function apiPoll() {
@@ -2665,7 +2997,7 @@ if (typeof module !== "undefined") module.exports = Core;
       }
       X.api.fails = 0;
     } catch (err) {
-      if (++X.api.fails >= 5) { apiStop(true); setStatus("Lost contact with NINA – click Connect via NINA API again", ""); toast("NINA API: " + err.message, 8000); }
+      if (++X.api.fails >= 5) { apiStop(true); setStatus("Lost contact with NINA – click NINA API to reconnect (" + err.message + ")", "bad"); announce("conn", "Lost contact with NINA."); }
     } finally { X.api.busy = false; }
   }
   $("btnConnectApi").onclick = apiStart;
@@ -2996,7 +3328,7 @@ if (typeof module !== "undefined") module.exports = Core;
   async function calibrateMount() {
     if (M.busy) return;
     if (!S.last?.res?.outer) { toast("Need a star in view first – start exposures and centre a star."); return; }
-    if (!confirm("The app will nudge the mount a little east/west and north/south and watch the star move.\n\nMake sure nothing can snag (cables, dew heater straps), then press OK.")) return;
+    if (!await askConfirm("The app will nudge the mount a little east/west and north/south and watch the star move.\n\nMake sure nothing can snag (cables, dew heater straps).", "Start")) return;
     M.busy = true; M.abort = false; setMountButtons();
     const rate = S.settings.mountRate, J = [[NaN, NaN], [NaN, NaN]];
     try {
@@ -3090,9 +3422,13 @@ if (typeof module !== "undefined") module.exports = Core;
     if (!b("btnMountCal")) return;
     b("btnMountCal").disabled = M.busy; b("btnMountRecentre").disabled = M.busy || !mountReady();
     b("btnMountStop").style.display = M.busy ? "" : "none";
-    b("btnMountAuto").textContent = M.auto ? "Auto-recentre: ON" : "Auto-recentre: off";
-    b("btnMountAuto").classList.toggle("primary", M.auto);
+    b("btnMountAuto").textContent = "Auto-recentre";
+    b("btnMountAuto").classList.add("toggle"); b("btnMountAuto").setAttribute("aria-pressed", M.auto);
     b("btnMountAuto").disabled = !mountReady();
+    // compact copies of the controls on the Calibrate and Collimate tabs
+    const why = mountReady() ? "" : "Calibrate mount nudges on the Setup tab first";
+    document.querySelectorAll(".proxy-recentre").forEach((x) => { x.disabled = M.busy || !mountReady(); x.title = why; });
+    document.querySelectorAll(".proxy-autorecentre").forEach((x) => { x.disabled = !mountReady(); x.title = why; x.setAttribute("aria-pressed", M.auto); });
   }
 
   function initMount() {
@@ -3100,8 +3436,8 @@ if (typeof module !== "undefined") module.exports = Core;
     $("btnMountCal").onclick = calibrateMount;
     $("btnMountRecentre").onclick = () => recentre(false);
     $("btnMountStop").onclick = () => { M.abort = true; setAuto(false); mStatus("Stopping…"); };
-    $("btnMountAuto").onclick = () => {
-      if (!M.auto && !confirm("Auto-recentre will nudge the mount by itself whenever the star drifts more than 10 % off centre (never during a calibration measurement). Turn it on?")) return;
+    $("btnMountAuto").onclick = async () => {
+      if (!M.auto && !await askConfirm("Auto-recentre will nudge the mount by itself whenever the star drifts more than 10 % off centre (never during a calibration measurement). Turn it on?", "Turn on")) return;
       setAuto(!M.auto);
     };
     // settings rows (kept out of app.js's setMap)
@@ -3117,6 +3453,121 @@ if (typeof module !== "undefined") module.exports = Core;
   }
   window.Mount = { M, recentre, calibrateMount, setAuto, pulse };
 
+  // ================================================================== UX layer: flow, shortcuts, freshness
+  function goToNextStep() { showTab(calReady() ? "collimate" : "calibrate"); }
+
+  // --- session stepper + tab marks
+  function renderStepper() {
+    const res = S.last?.res, connected = !!(S.dir || S.x?.api?.on || S.demo || S.replaying);
+    const centred = !!(res?.ok && Math.hypot(res.fieldPos[0] - 0.5, res.fieldPos[1] - 0.5) <= 0.1);
+    const n = S.hist.length, f = n ? Math.hypot(...mean(S.hist)) : null;
+    const items = [
+      { label: "Connected", done: connected, tab: "setup" },
+      { label: "Star centred", done: centred, tab: "calibrate" },
+      { label: "Defocused", done: !!res?.ok, tab: "setup" },
+      { label: "Calibrated", done: calReady(), tab: "calibrate" },
+      { label: f == null ? "Collimate" : S.starExcellentAt ? "Collimated" : `Collimating ${pct(f)} %`, done: !!S.starExcellentAt, now: f != null && !S.starExcellentAt, tab: "collimate" },
+      { label: "Locked", done: !!X.lockDone, tab: "collimate", fold: "foldLock" },
+      { label: "Field check", done: !!(X.coma.length && Math.hypot(...mean(X.coma)) < 0.05), now: !!X.coma.length, tab: "field" },
+    ];
+    const html = items.map((it, i) => `<a data-i="${i}" class="${it.done ? "done" : it.now ? "now" : ""}">${it.done ? "✓ " : ""}${it.label}</a>`).join("");
+    if ($("stepper").innerHTML !== html) {
+      $("stepper").innerHTML = html;
+      $("stepper").querySelectorAll("a").forEach((a) => (a.onclick = () => { const it = items[+a.dataset.i]; showTab(it.tab); if (it.fold) $(it.fold).open = true; }));
+    }
+    $("markSetup").textContent = connected ? " ✓" : "";
+    $("markCollimate").textContent = f == null ? "" : S.starExcellentAt ? " ✓" : ` ${pct(f)} %`;
+    $("markField").textContent = items[6].done ? " ✓" : "";
+  }
+
+  // --- data freshness: status-pill age, stale field results
+  function renderFreshness() {
+    const pill = $("status"), connected = !!(S.dir || S.x?.api?.on);
+    if (connected && S.lastFrameT) {
+      const age = (Date.now() - S.lastFrameT) / 1000, exp = S.fieldLive ? S.settings.fieldExp : S.settings.donutExp;
+      $("statusAge").textContent = `· last frame ${age < 60 ? Math.round(age) + " s" : Math.round(age / 60) + " min"} ago`;
+      pill.classList.toggle("stale", age > Math.max(30, 3 * exp + 10));
+    } else { $("statusAge").textContent = connected ? "· no frames yet" : ""; pill.classList.remove("stale"); }
+    for (const [key, card, num] of [["coma", "comaCard", "comaNum"], ["tilt", "tiltCard", "tiltNum"]]) {
+      const el = $(key + "Age"); if (!el) continue;
+      const t = X[key + "T"], k = X[key].length;
+      el.textContent = k ? `from ${k} frame${k > 1 ? "s" : ""}, last ${Math.round((Date.now() - t) / 1000)} s ago` : "";
+      const stale = k && X.fieldT > t; // a newer frame couldn't be measured
+      $(card).classList.toggle("stale-card", !!stale);
+      $(key + "Stale").style.display = stale ? "" : "none";
+    }
+    // the daytime reference is only promoted once a star test has said "excellent" this session
+    const b = $("btnDayRef");
+    if (S.starExcellentAt) { b.classList.add("primary"); b.textContent = "Star test said excellent – save as reference"; }
+    else { b.classList.remove("primary"); b.textContent = "Save as known-good reference"; }
+  }
+
+  // --- keyboard shortcuts (handy over remote desktop)
+  function visibleWizardButton() {
+    const tab = document.querySelector("main section.active")?.id;
+    if (tab === "tab-calibrate" && S.wiz && !S.wiz.busy) return $("btnCalAction");
+    if (tab === "tab-secondary" && S.day.wiz && !S.day.wiz.busy) return $("btnDayCalAction");
+    for (const k of ["lock", "coma", "tilt"]) { const W = X.wiz[k]; if (W && W.active && !W.busy && $(k + "Wiz").offsetParent) return $(k + "Wiz").querySelector(".wz-act"); }
+    if (tab === "tab-collimate") return $("btnAdjusted");
+    return null;
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("glance").classList.contains("open")) { toggleGlance(false); return; }
+    if (document.querySelector("dialog[open]") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target.tagName;
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(tag)) return;
+    const onControl = (["BUTTON", "A", "SUMMARY"].includes(tag) || e.target.getAttribute("role") === "tab") && e.target.offsetParent !== null;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if ((k === " " || k === "Enter") && !onControl) {
+      const b = visibleWizardButton(); if (b && !b.disabled) { e.preventDefault(); b.click(); } return;
+    }
+    if (k === " " && $("glance").classList.contains("open")) { e.preventDefault(); $("btnAdjusted").click(); return; }
+    if (k === "r") { const b = document.querySelector(".proxy-recentre"); if (b && !b.disabled) b.click(); else toast("Recentring needs the mount calibrated first (Setup tab)."); }
+    else if (k === "n") $("btnNight").click();
+    else if (k === "a") $("btnAudio").click();
+    else if (k === "g") toggleGlance();
+    else if (/^[1-7]$/.test(k)) { const tb = tabButtons()[+k - 1]; if (tb) showTab(tb.dataset.tab); }
+  });
+
+  // --- first-run choices, folds, proxies
+  function initUX() {
+    if (!window.showDirectoryPicker) {
+      $("choiceFolder").disabled = true;
+      $("choiceFolderNote").textContent = "Not available in this browser (Firefox can't watch folders) – use NINA's Advanced API, or open the app in Edge/Chrome.";
+    }
+    $("choiceFolder").onclick = () => $("btnConnect").click();
+    $("choiceApi").onclick = () => $("btnConnectApi").click();
+    $("choiceDemo").onclick = () => $("btnDemo").click();
+    // folds remember whether they were open
+    const folds = store.get("folds", {});
+    document.querySelectorAll("details[data-fold]").forEach((d) => {
+      if (folds[d.dataset.fold] != null) d.open = folds[d.dataset.fold];
+      d.addEventListener("toggle", () => { folds[d.dataset.fold] = d.open; store.set("folds", folds); });
+    });
+    document.querySelectorAll(".proxy-recentre").forEach((b) => (b.onclick = () => $("btnMountRecentre").click()));
+    document.querySelectorAll(".proxy-autorecentre").forEach((b) => (b.onclick = () => $("btnMountAuto").click()));
+    document.querySelectorAll(".proxy-recentre, .proxy-autorecentre").forEach((x) => { x.disabled = true; x.title = "Calibrate mount nudges on the Setup tab first"; });
+    $("tabbtn-calibrate").addEventListener("tabshown", () => { if (S.last) { drawDonut(S.last.res, "calDonutCanvas"); drawStarPosition(); } else { const c = $("calDonutCanvas"); placeholder(c.getContext("2d"), c.width, c.height, "No frames yet"); } });
+    // field: placeholders and stale markers
+    for (const [key, card] of [["coma", "comaCard"], ["tilt", "tiltCard"]]) {
+      const v = $(key + "Verdict");
+      v.insertAdjacentHTML("afterend", `<div class="age-line" id="${key}Age"></div>`);
+      $(key + "Num").insertAdjacentHTML("afterend", `<span class="chip" id="${key}Stale" style="display:none">stale – latest frame unusable</span>`);
+      v.closest(".card").id = card;
+    }
+    $("comaNum").innerHTML = $("tiltNum").innerHTML = NODATA;
+    const fc = $("fieldCanvas"); placeholder(fc.getContext("2d"), fc.width, fc.height, "Drop or open a focused frame, or turn on Live");
+    const sc = $("secCanvas"); placeholder(sc.getContext("2d"), sc.width, sc.height, "Start a camera, watch a folder or open a photo");
+    $("histFilter").insertAdjacentHTML("afterbegin", ""); // keep order
+    renderStepper(); renderFreshness();
+    setInterval(() => { renderStepper(); renderFreshness(); }, 1000);
+    // tell the stepper when the lock check finishes
+    $("btnLockStart").addEventListener("click", () => { X.lockDone = false; });
+    const lw = X.wiz.lock, done0 = lw.start.bind(lw);
+    lw.start = (steps, onDone, onCancel) => done0(steps, (c) => { X.lockDone = true; return onDone(c); }, onCancel);
+    showTab("setup");
+  }
+
   // drag & drop
   function dropZone(id, handler) {
     const z = $(id);
@@ -3128,7 +3579,7 @@ if (typeof module !== "undefined") module.exports = Core;
   dropZone("dropSec", (f) => dayFromFile(f));
 
   // ------------------------------------------------------------------ init
-  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount();
+  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount(); initUX(); setNight(isNight());
   window.addEventListener("resize", () => {});
 })();
 

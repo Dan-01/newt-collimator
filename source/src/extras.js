@@ -13,21 +13,23 @@
   // ------------------------------------------------------------------ generic step wizard
   function makeWizard(hostId) {
     const host = $(hostId);
-    host.innerHTML = `<ul class="steps" style="margin-top:10px"></ul><div class="stepcard" style="display:none"></div>
+    host.innerHTML = `<details class="stepfold" style="margin-top:10px;display:none"><summary></summary><ul class="steps"></ul></details><div class="stepcard" style="display:none"></div>
       <div class="progress" style="display:none"><div></div></div><div class="muted wz-pt" style="margin-top:6px"></div>
-      <div class="row" style="display:none"><button class="primary big wz-act">Measure</button><button class="wz-cancel">Cancel</button></div>`;
+      <div class="row sticky-actions" style="display:none"><button class="primary big wz-act">Measure</button><button class="wz-cancel">Cancel</button></div>`;
     const q = (sel) => host.querySelector(sel);
-    const el = { steps: q(".steps"), card: q(".stepcard"), prog: q(".progress"), bar: q(".progress>div"), pt: q(".wz-pt"), row: q(".row"), act: q(".wz-act"), cancel: q(".wz-cancel") };
+    const el = { fold: q(".stepfold"), sum: q(".stepfold summary"), steps: q(".steps"), card: q(".stepcard"), prog: q(".progress"), bar: q(".progress>div"), pt: q(".wz-pt"), row: q(".row"), act: q(".wz-act"), cancel: q(".wz-cancel") };
     const W = {
       active: false, steps: [], i: 0, busy: false, note: "", ctx: {}, onDone: null, onCancel: null,
-      start(steps, onDone, onCancel) { Object.assign(W, { active: true, steps, i: 0, busy: false, note: "", ctx: {}, onDone, onCancel }); render(); },
+      start(steps, onDone, onCancel) { Object.assign(W, { active: true, steps, i: 0, busy: false, note: "", ctx: {}, onDone, onCancel }); render(); el.act.focus(); },
       progress(frac, text) { el.bar.style.width = 100 * frac + "%"; el.pt.textContent = text || ""; },
     };
     function render() {
       const on = W.active;
-      el.row.style.display = el.prog.style.display = on ? "" : "none";
+      el.row.style.display = el.prog.style.display = el.fold.style.display = on ? "" : "none";
       if (!on) { el.steps.innerHTML = ""; el.pt.textContent = ""; return; }
       el.card.style.display = "";
+      el.sum.textContent = `Step ${W.i + 1} of ${W.steps.length} · ${W.steps[W.i].label}`;
+      if (!W.busy) { el.bar.style.width = "0"; el.pt.textContent = "Waiting for you – then press Measure (or Space)."; }
       el.steps.innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
       el.card.innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
       el.act.disabled = W.busy;
@@ -132,8 +134,7 @@
   }
   $("btnAudio").onclick = () => {
     X.audio.on = !X.audio.on;
-    $("btnAudio").textContent = "Audio: " + (X.audio.on ? "on" : "off");
-    $("btnAudio").classList.toggle("primary", X.audio.on);
+    $("btnAudio").setAttribute("aria-pressed", X.audio.on);
     if (X.audio.on) { audioCtx().resume(); X.audio.last = {}; speak("Audio on. I'll read out each adjustment."); beepLoop(); }
     else if (window.speechSynthesis) speechSynthesis.cancel();
   };
@@ -141,7 +142,7 @@
   // ------------------------------------------------------------------ history log
   function logHistory(e) {
     const h = S.last?.img?.hdr ? Core.headerInfo(S.last.img.hdr) : {};
-    X.history.push({ t: Date.now(), alt: h.alt ?? null, temp: h.temp ?? null, ...e });
+    X.history.push({ t: Date.now(), alt: h.alt ?? null, temp: h.temp ?? null, src: S.demo || S.day?.sim ? "demo" : S.replaying ? "replay" : "live", ...e });
     if (X.history.length > 3000) X.history.splice(0, X.history.length - 3000);
     store.set("history", X.history);
     if (tabActive("history")) renderHistory();
@@ -163,21 +164,21 @@
     const f = $("histFilter").value, rows = X.history.filter((e) => !f || e.type === f).slice().reverse();
     $("histTable").innerHTML = rows.length ? `<table><tr><th>When</th><th>What</th><th>Result</th><th>Details</th></tr>${rows.slice(0, 400).map(histRow).join("")}</table>` : `<div class="muted">Nothing logged yet. Settled readings, checks and calibrations are recorded automatically.</div>`;
     const cv = $("histLogCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = col("canvasbg"); ctx.fillRect(0, 0, W, H);
     const pts = X.history.filter((e) => ["collimate", "coma", "lock", "day"].includes(e.type));
-    if (pts.length < 1) { ctx.fillStyle = "#8d95a8"; ctx.font = "18px Segoe UI"; ctx.fillText("No readings yet", 20, 40); return; }
+    if (pts.length < 1) { ctx.fillStyle = col("muted"); ctx.font = "18px Segoe UI"; ctx.fillText("No readings yet", 20, 40); return; }
     const t0 = Math.min(...pts.map((e) => e.t)), t1 = Math.max(...pts.map((e) => e.t), t0 + 3600e3);
     const val = (e) => (e.type === "lock" ? e.after : e.type === "day" ? e.sec : e.offset) * 100;
     const ymax = Math.max(6, ...pts.map(val).filter(isFinite)) * 1.1;
     const X_ = (t) => 50 + ((t - t0) / (t1 - t0)) * (W - 70), Y_ = (v) => H - 30 - (v / ymax) * (H - 50);
-    for (const [v, col] of [[2, "#3ecf8e"], [5, "#f0a43a"]]) { ctx.strokeStyle = col; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(50, Y_(v)); ctx.lineTo(W - 20, Y_(v)); ctx.stroke(); }
-    ctx.setLineDash([]); ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI";
+    for (const [v, c] of [[2, col("good")], [5, col("warn")]]) { ctx.strokeStyle = c; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(50, Y_(v)); ctx.lineTo(W - 20, Y_(v)); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.fillStyle = col("muted"); ctx.font = "14px Segoe UI";
     ctx.fillText(ymax.toFixed(0) + " %", 6, 20); ctx.fillText("0", 30, H - 30);
     ctx.fillText(new Date(t0).toLocaleDateString(), 50, H - 8); ctx.textAlign = "right"; ctx.fillText(new Date(t1).toLocaleDateString(), W - 20, H - 8); ctx.textAlign = "left";
-    const colors = { collimate: "#6aa8ff", coma: "#ffffff", lock: "#ff9d3b", day: "#3fd5e6" };
+    const colors = { collimate: col("accent"), coma: col("white"), lock: col("orange"), day: col("cyan") };
     for (const e of pts) { const v = val(e); if (!isFinite(v)) continue; ctx.fillStyle = colors[e.type]; ctx.beginPath(); ctx.arc(X_(e.t), Y_(v), 5, 0, 2 * Math.PI); ctx.fill(); }
     let lx = 60; ctx.font = "14px Segoe UI";
-    for (const [k, lab] of [["collimate", "star"], ["coma", "focused field"], ["lock", "after locking"], ["day", "daytime secondary"]]) { ctx.fillStyle = colors[k]; ctx.fillRect(lx, 10, 12, 12); ctx.fillStyle = "#8d95a8"; ctx.fillText(lab, lx + 18, 21); lx += ctx.measureText(lab).width + 50; }
+    for (const [k, lab] of [["collimate", "star"], ["coma", "focused field"], ["lock", "after locking"], ["day", "daytime secondary"]]) { ctx.fillStyle = colors[k]; ctx.fillRect(lx, 10, 12, 12); ctx.fillStyle = col("muted"); ctx.fillText(lab, lx + 18, 21); lx += ctx.measureText(lab).width + 50; }
   }
   function download(name, text, type) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
@@ -199,7 +200,7 @@
     } catch (err) { toast("Import failed: " + err.message); }
     e.target.value = "";
   };
-  $("btnHistClear").onclick = () => { if (confirm("Delete all history entries?")) { X.history = []; store.set("history", []); renderHistory(); } };
+  $("btnHistClear").onclick = async () => { if (await askConfirm("Delete all history entries? This can't be undone.", "Delete", true)) { X.history = []; store.set("history", []); renderHistory(); } };
 
   // ------------------------------------------------------------------ star collimation hooks: drift + logging
   function onDonut(res, img) {
@@ -229,22 +230,22 @@
   function renderDrift() {
     store.set("drift", X.drift);
     const cv = $("driftCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = col("canvasbg"); ctx.fillRect(0, 0, W, H);
     const d = X.drift, out = [];
     const panel = (key, x0, label, unit, minRange, per) => {
       const pts = d.filter((p) => p[key] != null), pw = W / 2 - 20;
-      ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI"; ctx.fillText(label, x0 + 6, 18);
+      ctx.fillStyle = col("muted"); ctx.font = "14px Segoe UI"; ctx.fillText(label, x0 + 6, 18);
       if (pts.length < 3) { ctx.fillText("not enough data yet", x0 + 6, 40); return; }
       const xs = pts.map((p) => p[key]), lo = Math.min(...xs), hi = Math.max(...xs), span = Math.max(hi - lo, 1e-6);
       const ys = pts.flatMap((p) => [p.nx, p.ny]).map((v) => v * 100), ym = Math.max(5, ...ys.map(Math.abs)) * 1.1;
       const X_ = (v) => x0 + 30 + ((v - lo) / span) * (pw - 40), Y_ = (v) => H / 2 + 10 - (v / ym) * (H / 2 - 30);
-      ctx.strokeStyle = "#2a3044"; ctx.beginPath(); ctx.moveTo(x0 + 30, Y_(0)); ctx.lineTo(x0 + pw, Y_(0)); ctx.stroke();
+      ctx.strokeStyle = col("line"); ctx.beginPath(); ctx.moveTo(x0 + 30, Y_(0)); ctx.lineTo(x0 + pw, Y_(0)); ctx.stroke();
       ctx.fillText(`${lo.toFixed(0)}${unit}`, x0 + 26, H - 6); ctx.textAlign = "right"; ctx.fillText(`${hi.toFixed(0)}${unit}`, x0 + pw, H - 6); ctx.textAlign = "left";
-      for (const p of pts) { ctx.fillStyle = "#3fd5e6"; ctx.fillRect(X_(p[key]) - 2, Y_(p.nx * 100) - 2, 4, 4); ctx.fillStyle = "#ff9d3b"; ctx.fillRect(X_(p[key]) - 2, Y_(p.ny * 100) - 2, 4, 4); }
-      if (hi - lo < minRange) { ctx.fillStyle = "#8d95a8"; ctx.fillText(`need ≥ ${minRange}${unit} range for a trend`, x0 + 6, 38); return; }
+      for (const p of pts) { ctx.fillStyle = col("cyan"); ctx.fillRect(X_(p[key]) - 2, Y_(p.nx * 100) - 2, 4, 4); ctx.fillStyle = col("orange"); ctx.fillRect(X_(p[key]) - 2, Y_(p.ny * 100) - 2, 4, 4); }
+      if (hi - lo < minRange) { ctx.fillStyle = col("muted"); ctx.fillText(`need ≥ ${minRange}${unit} range for a trend`, x0 + 6, 38); return; }
       const fx = linfit(xs, pts.map((p) => p.nx)), fy = linfit(xs, pts.map((p) => p.ny));
       if (!fx || !fy) return;
-      for (const [f, col] of [[fx, "#3fd5e6"], [fy, "#ff9d3b"]]) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X_(lo), Y_((f.icpt + f.slope * lo) * 100)); ctx.lineTo(X_(hi), Y_((f.icpt + f.slope * hi) * 100)); ctx.stroke(); }
+      for (const [f, c] of [[fx, col("cyan")], [fy, col("orange")]]) { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X_(lo), Y_((f.icpt + f.slope * lo) * 100)); ctx.lineTo(X_(hi), Y_((f.icpt + f.slope * hi) * 100)); ctx.stroke(); }
       out.push({ key, shift: Math.hypot(fx.slope, fy.slope) * per });
     };
     panel("alt", 0, "Shadow offset vs altitude (cyan x, orange y)", "°", 10, 30);
@@ -254,13 +255,15 @@
       if (o.key === "alt") msgs.push(o.shift > 0.03 ? `<span class="warn">Collimation shifts about ${(o.shift * 100).toFixed(1)} % per 30° of altitude.</span> The primary is probably moving in its cell: check the mirror clips and lateral supports, and collimate near your usual imaging altitude.` : `Stable with altitude (${(o.shift * 100).toFixed(1)} % per 30°).`);
       if (o.key === "temp") msgs.push(o.shift > 0.02 ? `<span class="warn">Collimation changes about ${(o.shift * 100).toFixed(1)} % per 5 °C.</span> Let the scope cool fully, fan on, before collimating.` : `Stable with temperature (${(o.shift * 100).toFixed(1)} % per 5 °C).`);
     }
+    $("sumDrift").textContent = d.length < 3 ? "needs frames from several altitudes" : `${d.length} frames` + (out.find((o) => o.key === "alt") ? ` · ${(out.find((o) => o.key === "alt").shift * 100).toFixed(1)} % per 30° altitude` : "");
+    $("driftCanvas").style.display = d.length < 3 ? "none" : "";
     $("driftSummary").innerHTML = (msgs.length ? msgs.join("<br>") : "Collecting data. Collimate at a few different altitudes to see whether the primary shifts.") + `<br><span class="muted">${d.length} frames logged.</span>`;
   }
-  $("btnDriftClear").onclick = () => { if (confirm("Clear drift data?")) { X.drift = []; store.set("drift", []); renderDrift(); } };
+  $("btnDriftClear").onclick = async () => { if (await askConfirm("Clear the drift data?", "Clear", true)) { X.drift = []; store.set("drift", []); renderDrift(); } };
 
   // ------------------------------------------------------------------ lock-screw check
   $("btnLockStart").onclick = () => {
-    if (!S.dir && !S.demo) { toast("Connect your NINA folder (or start Demo mode) first."); return; }
+    if (!haveSource()) { toast("Connect NINA (folder or API) on the Setup tab, or start Demo mode, first."); return; }
     const W = X.wiz.lock;
     const m = () => measure((f, t) => W.progress(f, t));
     W.start([
@@ -269,6 +272,7 @@
     ], (c) => {
       const b = c.before.m, a = c.after.m, ch = Math.hypot(a[0] - b[0], a[1] - b[1]), fa = Math.hypot(...a), fb = Math.hypot(...b);
       logHistory({ type: "lock", change: ch, before: fb, after: fa });
+      $("sumLock").textContent = `last run ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}: shift ${fmtPct(ch)}`;
       S.hist = []; S.loggedCycle = false;
       const noise = 2.5 * Math.hypot(Math.max(...c.before.se), Math.max(...c.after.se));
       if (ch < Math.max(0.008, noise)) return `<b class="l3">Locks didn't move anything</b> (change ${fmtPct(ch)}). You're done.`;
@@ -286,9 +290,9 @@
   }
   $("btnFieldLive").onclick = () => {
     S.fieldLive = !S.fieldLive;
-    $("btnFieldLive").textContent = S.fieldLive ? "Live: ON – click to stop" : "Live: analyse every new frame";
-    $("btnFieldLive").classList.toggle("primary", !S.fieldLive);
-    $("btnFieldLive").style.background = S.fieldLive ? "#1d7a52" : "";
+    $("btnFieldLive").textContent = S.fieldLive ? "Live: on – click to stop" : "Live: analyse every new frame";
+    $("btnFieldLive").setAttribute("aria-pressed", S.fieldLive);
+    X.fieldT = 0;
     X.coma = []; X.tilt = []; X.comaLogged = false;
     toast(S.fieldLive ? "Live focused-field mode: new frames now go to the Field check tab (not the donut view)." : "Live focused-field mode off: frames go to the Collimate tab again.", 6000);
     updateNinaLabel();
@@ -296,8 +300,9 @@
   const fieldN = () => Math.max(3, Math.round(S.settings.average / 2));
   function onFieldReport(rep, img, name) {
     const c = rep.coma, t = rep.tiltPlane, live = S.fieldLive;
-    if (c && c.usable) { X.coma.push([c.px, c.py]); while (X.coma.length > fieldN()) X.coma.shift(); }
-    if (t) { X.tilt.push([t.tx, t.ty]); while (X.tilt.length > fieldN()) X.tilt.shift(); }
+    if (c && c.usable) { X.coma.push([c.px, c.py]); while (X.coma.length > fieldN()) X.coma.shift(); X.comaT = Date.now(); }
+    X.fieldT = Date.now(); X.lastFieldOk = !!(c && c.usable);
+    if (t) { X.tilt.push([t.tx, t.ty]); while (X.tilt.length > fieldN()) X.tilt.shift(); X.tiltT = Date.now(); }
     if (X.fieldCollector) feedFieldCollector(rep);
     if (!live) logHistory({ type: "field", fwhm: rep.centre, tilt: t ? t.mag : null, coma: c && c.usable ? c.offsetFrac : null, name });
     renderComa(rep); renderTilt();
@@ -324,7 +329,7 @@
     const rj = rotatedJ(X.comaCal), p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
     const combo = p.combo.filter((x) => x.turns).map((x) => `Bolt ${x.name}: ${Core.fmtTurn(x.turns)}`);
     $("comaAdvice").innerHTML = `<b>Turn bolt ${p.single.name} ${Core.fmtTurn(p.single.turns)}</b>` + (combo.length > 1 ? `<div class="muted" style="font-size:16px;margin-top:6px">Or: ${combo.join(" · ")}</div>` : "") +
-      `<div class="muted" style="font-size:15px;margin-top:6px">Refocus if needed, then press "Restart average". ${rj.note}</div>`;
+      `<div class="muted" style="font-size:15px;margin-top:6px">Refocus if needed, then press "Reset average". ${rj.note}</div>`;
     if (n >= N) announce("coma", `Bolt ${p.single.name}, ${Core.spokenTurn(p.single.turns)}.`);
   }
   function renderTilt() {
@@ -491,7 +496,7 @@
   function apiStop(quiet) {
     if (!X.api.on) return;
     clearInterval(X.api.timer); X.api.on = false;
-    $("btnConnectApi").textContent = "Connect via NINA API"; $("btnConnectApi").classList.remove("primary");
+    $("btnConnectApi").textContent = "NINA API"; $("btnConnectApi").setAttribute("aria-pressed", "false"); $("btnConnectApi").classList.remove("primary");
     if (!quiet) setStatus("Not connected", "");
   }
   async function apiStart() {
@@ -507,8 +512,9 @@
     clearInterval(S.pollTimer); S.dir = null;
     S.hist = []; S.series = []; S.frames = 0; S.last = null;
     X.api.on = true; X.api.fails = 0; X.api.newestFirst = null;
-    $("btnConnectApi").textContent = "Disconnect NINA API"; $("btnConnectApi").classList.add("primary");
+    $("btnConnectApi").textContent = "Disconnect API"; $("btnConnectApi").setAttribute("aria-pressed", "true"); $("btnConnectApi").classList.add("primary");
     setStatus(`NINA API (${S.settings.ninaHost}) · waiting for the next frame`, "live");
+    goToNextStep();
     X.api.timer = setInterval(apiPoll, Math.max(500, S.settings.poll));
   }
   async function apiPoll() {
@@ -525,7 +531,7 @@
       }
       X.api.fails = 0;
     } catch (err) {
-      if (++X.api.fails >= 5) { apiStop(true); setStatus("Lost contact with NINA – click Connect via NINA API again", ""); toast("NINA API: " + err.message, 8000); }
+      if (++X.api.fails >= 5) { apiStop(true); setStatus("Lost contact with NINA – click NINA API to reconnect (" + err.message + ")", "bad"); announce("conn", "Lost contact with NINA."); }
     } finally { X.api.busy = false; }
   }
   $("btnConnectApi").onclick = apiStart;

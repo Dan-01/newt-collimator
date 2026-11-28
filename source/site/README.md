@@ -10,6 +10,8 @@ A browser-based collimation assistant for fast Newtonians (built around a Sky-Wa
 * **Daytime: focuser view** - secondary and primary checks from a focuser camera, against a saved known-good reference
 * **History** - every settled reading, check and calibration, with CSV/JSON export
 
+Designed for night use at the scope: a true red night theme, a big bolt/turn/direction instruction readable from the back of the tube, a full-screen glance view, spoken guidance, and keyboard shortcuts (Space, R, G, N, A, 1–7) for remote-desktop sessions. Demo mode never touches your saved data.
+
 Everything runs locally in the browser; nothing is uploaded.
 
 **Live app:** https://dan-01.github.io/newt-collimator/, or download [`Collimation-Assistant.html`](Collimation-Assistant.html) and open it directly. The single file is the most reliable option for NINA control.

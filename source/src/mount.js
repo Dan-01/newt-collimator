@@ -84,7 +84,7 @@
   async function calibrateMount() {
     if (M.busy) return;
     if (!S.last?.res?.outer) { toast("Need a star in view first – start exposures and centre a star."); return; }
-    if (!confirm("The app will nudge the mount a little east/west and north/south and watch the star move.\n\nMake sure nothing can snag (cables, dew heater straps), then press OK.")) return;
+    if (!await askConfirm("The app will nudge the mount a little east/west and north/south and watch the star move.\n\nMake sure nothing can snag (cables, dew heater straps).", "Start")) return;
     M.busy = true; M.abort = false; setMountButtons();
     const rate = S.settings.mountRate, J = [[NaN, NaN], [NaN, NaN]];
     try {
@@ -178,9 +178,13 @@
     if (!b("btnMountCal")) return;
     b("btnMountCal").disabled = M.busy; b("btnMountRecentre").disabled = M.busy || !mountReady();
     b("btnMountStop").style.display = M.busy ? "" : "none";
-    b("btnMountAuto").textContent = M.auto ? "Auto-recentre: ON" : "Auto-recentre: off";
-    b("btnMountAuto").classList.toggle("primary", M.auto);
+    b("btnMountAuto").textContent = "Auto-recentre";
+    b("btnMountAuto").classList.add("toggle"); b("btnMountAuto").setAttribute("aria-pressed", M.auto);
     b("btnMountAuto").disabled = !mountReady();
+    // compact copies of the controls on the Calibrate and Collimate tabs
+    const why = mountReady() ? "" : "Calibrate mount nudges on the Setup tab first";
+    document.querySelectorAll(".proxy-recentre").forEach((x) => { x.disabled = M.busy || !mountReady(); x.title = why; });
+    document.querySelectorAll(".proxy-autorecentre").forEach((x) => { x.disabled = !mountReady(); x.title = why; x.setAttribute("aria-pressed", M.auto); });
   }
 
   function initMount() {
@@ -188,8 +192,8 @@
     $("btnMountCal").onclick = calibrateMount;
     $("btnMountRecentre").onclick = () => recentre(false);
     $("btnMountStop").onclick = () => { M.abort = true; setAuto(false); mStatus("Stopping…"); };
-    $("btnMountAuto").onclick = () => {
-      if (!M.auto && !confirm("Auto-recentre will nudge the mount by itself whenever the star drifts more than 10 % off centre (never during a calibration measurement). Turn it on?")) return;
+    $("btnMountAuto").onclick = async () => {
+      if (!M.auto && !await askConfirm("Auto-recentre will nudge the mount by itself whenever the star drifts more than 10 % off centre (never during a calibration measurement). Turn it on?", "Turn on")) return;
       setAuto(!M.auto);
     };
     // settings rows (kept out of app.js's setMap)

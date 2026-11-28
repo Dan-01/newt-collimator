@@ -1,6 +1,14 @@
 import asyncio, base64, sys
 from pathlib import Path
 from playwright.async_api import async_playwright
+TEST_HOOK = """
+(() => {
+  const orig = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { orig.call(this); if (this.id === 'dlgConfirm') setTimeout(() => document.getElementById('btnConfirmOk').click(), 50); };
+  document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+})();
+"""
+
 T = Path(__file__).parent; OUT = Path('/tmp/shots'); OUT.mkdir(exist_ok=True)
 URL = (T.parent / 'dist/Collimation-Assistant.html').resolve().as_uri()
 
@@ -11,6 +19,7 @@ async def main():
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+        await pg.add_init_script(TEST_HOOK)
         await pg.goto(URL)
         # --- demo + calibration
         await pg.click('#btnDemo'); await pg.wait_for_timeout(7000)

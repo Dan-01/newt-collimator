@@ -3,6 +3,14 @@ Builds a temporary copy of the app with the focuser code inlined (the main build
 import asyncio, subprocess, sys, time, tempfile
 from pathlib import Path
 from playwright.async_api import async_playwright
+TEST_HOOK = """
+(() => {
+  const orig = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { orig.call(this); if (this.id === 'dlgConfirm') setTimeout(() => document.getElementById('btnConfirmOk').click(), 50); };
+  document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+})();
+"""
+
 
 ROOT = Path(__file__).resolve().parents[1]
 T = ROOT / "test"
@@ -45,6 +53,7 @@ async def main():
             b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
             pg = await b.new_page(viewport={"width": 1600, "height": 1000})
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+            await pg.add_init_script(TEST_HOOK)
             await pg.goto(url)
             await pg.evaluate("App.settings.defocusSteps = 600; App.settings.refocusAF = 0; localStorage.clear()")
             await pg.evaluate(FEED)

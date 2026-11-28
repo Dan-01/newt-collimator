@@ -76,13 +76,13 @@
     ctx.drawImage(src, x0, y0, cw, ch, 0, 0, cv.width, cv.height);
     ctx.save(); ctx.scale(k, k); ctx.translate(-x0, -y0);
     const lw = Math.max(1.5, 2.5 / k * (cv.width / 500));
-    if (r.outer) drawCircle(ctx, r.outer.cx, r.outer.cy, r.outer.r, "#3fd5e6", lw);
-    if (r.primary) drawCircle(ctx, r.primary.cx, r.primary.cy, r.primary.r, "#7CFC00", lw);
-    if (r.shadow) drawCircle(ctx, r.shadow.cx, r.shadow.cy, r.shadow.r, "#ff9d3b", lw);
+    if (r.outer) drawCircle(ctx, r.outer.cx, r.outer.cy, r.outer.r, col("cyan"), lw);
+    if (r.primary) drawCircle(ctx, r.primary.cx, r.primary.cy, r.primary.r, col("lime"), lw);
+    if (r.shadow) drawCircle(ctx, r.shadow.cx, r.shadow.cy, r.shadow.r, col("orange"), lw);
     if (r.ok && D.ref) { // where the circles should sit according to the reference
       const px = r.outer.cx + D.ref.sec[0] * r.outer.r, py = r.outer.cy + D.ref.sec[1] * r.outer.r;
-      dashedCircle(ctx, px, py, r.primary.r, "#7CFC00", lw * 0.7);
-      dashedCircle(ctx, px + D.ref.pri[0] * r.primary.r, py + D.ref.pri[1] * r.primary.r, r.shadow.r, "#ff9d3b", lw * 0.7);
+      dashedCircle(ctx, px, py, r.primary.r, col("lime"), lw * 0.7);
+      dashedCircle(ctx, px + D.ref.pri[0] * r.primary.r, py + D.ref.pri[1] * r.primary.r, r.shadow.r, col("orange"), lw * 0.7);
     }
     ctx.restore();
     if (!r.ok) canvasMessage(ctx, cv.width, cv.height, r.message);
@@ -120,7 +120,7 @@
       const ml = moveList(rx, SEC, "screw");
       if (n >= N && ml.length) announce("day", ml.map((t) => t.replace(/<[^>]+>/g, "")).join(". Then ") + ".");
       $("daySecAdvice").innerHTML = ml.length ? ml.map((t, i) => `${i + 1}. ${t}`).join("<br>") +
-        `<div class="muted" style="font-size:15px;margin-top:6px">Small moves. If a screw won't tighten, loosen the others a touch first. Then press "Restart average".</div>` : "Within one step of perfect – leave it.";
+        `<div class="muted" style="font-size:15px;margin-top:6px">Small moves. If a screw won't tighten, loosen the others a touch first. Then press "Reset average".</div>` : "Within one step of perfect – leave it.";
     }
     // primary advice
     if (!D.ref) $("dayPriAdvice").innerHTML = "Save a known-good reference after a star test to judge the primary in daylight. Until then, set the secondary here and finish the primary on a star (or an artificial star).";
@@ -134,19 +134,20 @@
     }
   }
   $("btnDayReset").onclick = () => { D.hist = []; D.logged = false; renderDay(); };
-  $("btnDayRef").onclick = () => {
+  $("btnDayRef").onclick = async () => {
     if (D.hist.length < 3) { toast("Need a few good frames first."); return; }
-    if (!confirm("Save the current view as the known-good reference?\n\nOnly do this right after a star test says collimation is excellent.")) return;
+    if (!await askConfirm("Save the current view as the known-good reference?\n\nOnly do this right after a star test says collimation is excellent.")) return;
     D.ref = { sec: mean(D.hist.map((v) => v.sec)), pri: mean(D.hist.map((v) => v.pri)), date: Date.now() };
     store.set("dayRef", D.ref); D.hist = []; renderDay(); drawDay(); toast("Reference saved.");
   };
-  $("btnDayRefClear").onclick = () => { if (confirm("Clear the reference?")) { D.ref = null; store.set("dayRef", null); renderDay(); drawDay(); } };
+  $("btnDayRefClear").onclick = async () => { if (await askConfirm("Clear the known-good reference?", "Clear", true)) { D.ref = null; store.set("dayRef", null); renderDay(); drawDay(); } };
 
   // --- sources: live camera, folder of images, simulated (demo)
   function stopDaySources() {
     clearInterval(D.grabTimer); D.grabTimer = null;
     clearInterval(D.pollTimer); D.pollTimer = null; D.dir = null;
     if (D.stream) { D.stream.getTracks().forEach((t) => t.stop()); D.stream = null; }
+    if (D.sim) { D.ref = store.get("dayRef", null); D.cal = { sec: store.get("calSec", null), pri: store.get("calPriDay", null) }; document.body.classList.remove("sim"); }
     D.sim = null; D.hist = [];
     $("btnDayCam").textContent = "Start camera";
   }
@@ -206,6 +207,7 @@
   }
   function startDaySim() {
     const rot = Math.random() * 2 * Math.PI, mk = (g, rr) => { const a = [90, 210, 330].map((x) => (x * Math.PI) / 180 + rr); return [a.map((x) => g * Math.cos(x)), a.map((x) => g * Math.sin(x))]; };
+    document.body.classList.add("sim");
     D.sim = { sec: [0.06, -0.04], pri: [0.12, 0.03], Js: mk(0.25, rot), Jp: mk(0.3, rot + 1), n: 0 };
     D.grabTimer = setInterval(() => {
       const s = D.sim; if (!s) return;
@@ -255,6 +257,7 @@
     });
     D.wiz = { kind, key: sec ? "sec" : "pri", steps, i: 0, turn, J: [[NaN, NaN, NaN], [NaN, NaN, NaN]], base: null, busy: false, note: "" };
     renderDayWizard();
+    $("btnDayCalAction").focus();
   }
   function renderDayWizard() {
     const W = D.wiz;
@@ -263,7 +266,9 @@
     $("btnDayCalSec").disabled = $("btnDayCalPri").disabled = !!W;
     $("dayCalStatus").innerHTML = `Secondary screws: ${calOk(D.cal.sec) ? "<span class='l3'>calibrated</span> " + new Date(D.cal.sec.date).toLocaleDateString() : "not calibrated"}<br>` +
       `Primary bolts (daytime): ${calOk(D.cal.pri) ? "<span class='l3'>calibrated</span> " + new Date(D.cal.pri.date).toLocaleDateString() : "not calibrated"}`;
+    $("dayCalStepsFold").style.display = W ? "" : "none";
     if (!W) { $("dayCalSteps").innerHTML = ""; return; }
+    $("dayCalStepsSummary").textContent = `Step ${W.i + 1} of ${W.steps.length} · ${W.steps[W.i].label}`;
     $("dayCalSteps").innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
     $("dayCalInstruction").innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
     $("btnDayCalAction").disabled = W.busy; $("btnDayCalAction").textContent = W.busy ? "Measuring…" : "Measure";

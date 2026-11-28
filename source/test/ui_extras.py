@@ -1,6 +1,14 @@
 import asyncio, base64, json, subprocess, time, os
 from pathlib import Path
 from playwright.async_api import async_playwright
+TEST_HOOK = """
+(() => {
+  const orig = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { orig.call(this); if (this.id === 'dlgConfirm') setTimeout(() => document.getElementById('btnConfirmOk').click(), 50); };
+  document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+})();
+"""
+
 T = Path(__file__).parent; OUT = Path('/tmp/shots'); OUT.mkdir(exist_ok=True)
 URL = (T.parent / 'dist/Collimation-Assistant.html').resolve().as_uri()
 INIT = "window.__spoken=[]; try{ speechSynthesis.speak=(u)=>window.__spoken.push(u.text); }catch(e){}"
@@ -24,6 +32,7 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type=='error' and errs.append(m.text))
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         await pg.add_init_script(INIT)
+        await pg.add_init_script(TEST_HOOK)
         await pg.goto(URL)
         # ---------- audio + star calibration in demo
         await pg.click('#btnAudio'); await pg.click('#btnDemo')
@@ -39,7 +48,7 @@ async def main():
         await pg.click('#lockWiz .wz-act'); await pg.wait_for_function('!App.x.wiz.lock.busy', timeout=60000)
         print('lock result:', await pg.inner_text('#lockWiz .stepcard'))
         await pg.screenshot(path=OUT/'e1_lock.png', full_page=True)
-        await pg.click('#btnDemo')
+        await pg.evaluate('window.__cal = App.cal'); await pg.click('#btnDemo'); await pg.evaluate('App.cal = window.__cal')
         # ---------- drift: offset grows with altitude (mirror flop)
         await pg.evaluate('''() => { for (let i=0;i<40;i++){ const alt=25+i*1.2, sh=0.002*(alt-25);
             const im=Core.synthDonut({offset:[(0.01+sh)*40, -0.005*40], seed:i+100}); im.hdr={CENTALT:alt, FOCTEMP: 8-i*0.05}; App.handleFrame(im, 'd'+i+'.fits'); } }''')
@@ -90,14 +99,14 @@ async def main():
         # ---------- NINA control (CORS and blind modes)
         files = {f'small{i}.fits': base64.b64encode((T/f'small{i}.fits').read_bytes()).decode() for i in range(4)}
         await pg.evaluate(FOLDER_MOCK, files)
-        await pg.click('nav button[data-tab=collimate]')
+        await pg.click('nav button[data-tab=setup]')
         await pg.click('#btnConnect'); await pg.wait_for_timeout(1200)
         await pg.evaluate("App.settings.donutExp=1")
         for mode in ['cors', 'blind']:
             log = f'/tmp/nina_{mode}.log'; open(log,'w').close()
             srv = subprocess.Popen(['python3', str(T/'nina_mock.py'), mode, log]); time.sleep(0.8)
             await pg.evaluate('App.x.nina.mode=null')
-            await pg.click('#btnNinaTest'); await pg.wait_for_timeout(800)
+            await pg.evaluate("showTab('setup')"); await pg.click('#btnNinaTest'); await pg.wait_for_timeout(800)
             print(f'[{mode}] test:', await pg.inner_text('#ninaStatus'))
             await pg.click('#btnNinaLoop')
             seen = 0; t0 = time.time()
