@@ -1,0 +1,23 @@
+# Newtonian Collimation Assistant
+
+A browser-based collimation assistant for fast Newtonians (built around a Sky-Watcher Quattro 150P + ToupTek ATR585M), working alongside NINA.
+
+* **Collimate** - live defocused-star analysis with bolt-by-bolt instructions, spoken guidance and proximity beeps
+* **Calibrate bolts** - learns how each primary bolt moves the shadow
+* **Field check** - focused-field coma centre (final collimation polish), tilt plate guidance, spacing diagnosis
+* **Daytime: focuser view** - secondary and primary checks from a focuser camera, against a saved known-good reference
+* **History** - every settled reading, check and calibration, with CSV/JSON export
+
+Everything runs locally in the browser; nothing is uploaded.
+
+## Use
+Open the page in Microsoft Edge or Google Chrome. To install it as an app, choose *Install* (the icon in the address bar, or the menu: *Apps → Install this site as an app*).
+It works offline once installed.
+
+## Hosting on GitHub Pages
+1. Create a repository (e.g. `newt-collimator`) and upload these files to its root.
+2. *Settings → Pages → Build and deployment*: Source **Deploy from a branch**, branch **main**, folder **/ (root)**.
+3. The app appears at `https://<user>.github.io/newt-collimator/`.
+
+## NINA control from the hosted version
+NINA's Advanced API runs on `http://localhost:1888`. Recent Chrome/Edge versions ask for permission before a website can talk to devices on your local network; allow it when prompted. If it's blocked, use the downloaded single-file version (open the HTML file directly) for NINA control.

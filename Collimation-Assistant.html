@@ -1,0 +1,2457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newtonian Collimation Assistant</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0d12'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23e6e9f0' stroke='%233fd5e6' stroke-width='3'/%3E%3Ccircle cx='34' cy='31' r='10' fill='%230b0d12' stroke='%23ff9d3b' stroke-width='2'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#141821">
+<style>
+:root{
+  --bg:#0b0d12; --panel:#141821; --panel2:#1b2030; --line:#2a3044; --text:#e6e9f0; --muted:#8d95a8;
+  --accent:#6aa8ff; --good:#3ecf8e; --ok:#c8d84a; --warn:#f0a43a; --bad:#ff5d5d;
+  --cyan:#3fd5e6; --orange:#ff9d3b; --yellow:#ffe14a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:17px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--accent)}
+button.primary{background:#2457c5;border-color:#3a6ee0;font-weight:600}
+button.primary:hover{background:#2c63db}
+button.big{font-size:20px;padding:14px 22px;min-height:56px}
+button:disabled{opacity:.45;cursor:default}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:19px;margin:0 12px 0 0;font-weight:650;letter-spacing:.2px}
+header .spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:15px;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.live{background:var(--good);box-shadow:0 0 8px var(--good)}
+.dot.demo{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+nav{display:flex;gap:4px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+nav button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:14px 18px;color:var(--muted);font-size:17px}
+nav button.active{color:var(--text);border-bottom-color:var(--accent)}
+main{padding:16px}
+section{display:none}
+section.active{display:block}
+.grid{display:grid;grid-template-columns:minmax(360px,1.25fr) minmax(340px,1fr);gap:16px}
+@media (max-width:1000px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
+canvas{display:block;width:100%;background:#000;border-radius:10px}
+#donutCanvas,#secCanvas{width:auto;max-width:100%;max-height:calc(100vh - 250px);margin:auto}
+.bignum{font-size:76px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.bignum small{font-size:26px;color:var(--muted);font-weight:500}
+.verdict{font-size:24px;font-weight:600;margin-top:6px}
+.l0{color:var(--bad)}.l1{color:var(--warn)}.l2{color:var(--ok)}.l3{color:var(--good)}
+.muted{color:var(--muted)}
+.warn{color:var(--warn);font-weight:600}
+.advice{background:var(--panel2);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:14px 16px;margin-top:14px;font-size:20px}
+.advice b{font-size:24px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{padding:8px 10px;border-radius:8px;color:var(--muted);display:flex;gap:10px;align-items:center}
+.steps li.cur{background:var(--panel2);color:var(--text);font-weight:600}
+.steps li.done{color:var(--good)}
+.stepcard{font-size:22px;padding:18px;background:var(--panel2);border-radius:12px;border:1px solid var(--line);margin:12px 0}
+.progress{height:10px;background:#000;border-radius:6px;overflow:hidden;margin-top:10px}
+.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+table{border-collapse:collapse;width:100%}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.g3 div{background:var(--panel2);border-radius:8px;padding:10px;text-align:center;font-variant-numeric:tabular-nums}
+.g3 div b{display:block;font-size:22px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--accent);color:var(--text)}
+.demo-panel{display:none;margin-top:14px}
+body.demo .demo-panel{display:block}
+.bolts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bolts div{background:var(--panel2);border-radius:10px;padding:8px;text-align:center}
+.bolts button{padding:6px 10px;min-height:38px;margin:2px}
+ul.diag{padding-left:20px;font-size:18px}
+#nightOverlay{position:fixed;inset:0;background:#ff0000;mix-blend-mode:multiply;pointer-events:none;display:none;z-index:99}
+body.night #nightOverlay{display:block}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:560px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog label{display:grid;grid-template-columns:1fr 160px;gap:10px;align-items:center;margin:8px 0}
+dialog input,dialog select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px}
+.help h3{margin:18px 0 6px}
+.help li{margin:4px 0}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.9em}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none;z-index:50;font-size:17px}
+</style>
+</head>
+<body>
+<div id="nightOverlay"></div>
+<header>
+  <h1>Collimation Assistant</h1>
+  <button id="btnConnect" class="primary">Connect NINA folder</button>
+  <button id="btnReconnect" style="display:none"></button>
+  <button id="btnDemo">Demo mode</button>
+  <span class="pill" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span></span>
+  <span class="spacer"></span>
+  <button id="btnAudio" title="Spoken instructions and proximity beeps">Audio: off</button>
+  <button id="btnNight" title="Red night mode">Night mode</button>
+  <button id="btnSettings">Settings</button>
+</header>
+<nav>
+  <button data-tab="collimate" class="active">1 · Collimate</button>
+  <button data-tab="calibrate">2 · Calibrate bolts</button>
+  <button data-tab="field">3 · Field check</button>
+  <button data-tab="secondary">Daytime: focuser view</button>
+  <button data-tab="history">History</button>
+  <button data-tab="help">Help</button>
+</nav>
+<main>
+<!-- ============================================================ COLLIMATE -->
+<section id="tab-collimate" class="active">
+  <div class="grid">
+    <div class="card">
+      <h2>Defocused star</h2>
+      <canvas id="donutCanvas" width="720" height="720"></canvas>
+      <div class="muted" style="margin-top:8px">Cyan: star disc · Orange: secondary shadow · Yellow arrow: which way the shadow is off-centre (exaggerated).</div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Shadow offset (averaged)</h2>
+        <div class="bignum" id="bigNum">–<small> %</small></div>
+        <div class="verdict" id="verdict">Waiting for frames…</div>
+        <div class="muted" id="frameInfo" style="margin-top:6px"></div>
+        <div class="warn" id="warnings" style="margin-top:6px"></div>
+        <div class="advice" id="advice">Connect your NINA image folder (or try Demo mode), centre a bright star, defocus it into a donut and start NINA's snapshot loop with <b>Save</b> ticked.</div>
+        <div class="row">
+          <button id="btnAdjusted" class="big">I've adjusted – restart average</button>
+          <label class="muted"><input type="file" id="fileDonut" accept=".fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileDonut').click()">Analyse a FITS file…</button></label>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>History</h2>
+        <canvas id="histCanvas" width="700" height="200"></canvas>
+        <div class="muted" style="margin-top:6px">Green line 2 % = excellent · orange line 5 % = good</div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>NINA control <span class="muted" style="text-transform:none;letter-spacing:0">(Advanced API plugin)</span></h2>
+        <div class="row" style="margin-top:0">
+          <button id="btnNinaTest">Test connection</button>
+          <button id="btnNinaLoop" class="primary">Start exposures</button>
+          <span class="muted" id="ninaExpLabel"></span>
+        </div>
+        <div class="muted" id="ninaStatus" style="margin-top:8px">The app can ask NINA to take each exposure, so you don't need a snapshot loop. Install the Advanced API plugin in NINA, then set the exposure in Settings. Frames still arrive through the connected folder.</div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Lock-screw check</h2>
+        <div class="muted" id="lockIntro">When you're happy, measure, tighten the locking screws, and measure again, so you know the locks didn't shift anything.</div>
+        <div id="lockWiz"></div>
+        <div class="row"><button id="btnLockStart">Start lock-screw check</button></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Altitude &amp; temperature drift</h2>
+        <canvas id="driftCanvas" width="700" height="260"></canvas>
+        <div id="driftSummary" class="muted" style="margin-top:8px">Read from each frame's FITS header (altitude and focuser/ambient temperature). Collimate at a few different altitudes to see whether the primary shifts.</div>
+        <div class="row"><button id="btnDriftClear">Clear drift data</button></div>
+      </div>
+      <div class="card demo-panel">
+        <h2>Demo: simulated scope</h2>
+        <div class="muted" style="margin-bottom:8px">Turn the simulated bolts to see how the display responds.</div>
+        <div class="bolts" id="demoBolts"></div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ CALIBRATE -->
+<section id="tab-calibrate">
+  <div class="grid">
+    <div class="card">
+      <h2>Label your primary bolts</h2>
+      <svg viewBox="0 0 400 410" style="width:100%;max-width:440px;display:block;margin:auto">
+        <circle cx="200" cy="210" r="160" fill="#141821" stroke="#2a3044" stroke-width="4"/>
+        <circle cx="200" cy="210" r="120" fill="none" stroke="#2a3044" stroke-width="2" stroke-dasharray="6 6"/>
+        <rect x="170" y="8" width="60" height="34" rx="6" fill="#1b2030" stroke="#6aa8ff"/>
+        <text x="200" y="31" fill="#e6e9f0" font-size="15" text-anchor="middle">focuser</text>
+        <line x1="200" y1="42" x2="200" y2="62" stroke="#6aa8ff" stroke-width="2"/>
+        <g font-size="28" font-weight="700" text-anchor="middle" fill="#0b0d12">
+          <circle cx="200" cy="90" r="26" fill="#3fd5e6"/><text x="200" y="100">A</text>
+          <circle cx="304" cy="270" r="26" fill="#ff9d3b"/><text x="304" y="280">B</text>
+          <circle cx="96" cy="270" r="26" fill="#3ecf8e"/><text x="96" y="280">C</text>
+        </g>
+        <path d="M 260 110 A 140 140 0 0 1 320 200" fill="none" stroke="#8d95a8" stroke-width="3" marker-end="url(#ah)"/>
+        <defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8d95a8"/></marker></defs>
+        <text x="200" y="382" fill="#8d95a8" font-size="15" text-anchor="middle">Viewed from behind the mirror</text><text x="200" y="400" fill="#8d95a8" font-size="15" text-anchor="middle">A nearest the focuser, then clockwise</text>
+      </svg>
+      <p class="muted">Put a bit of tape with A, B, C on the three collimation bolts (not the locking screws). Back the locking screws off slightly before you start. "Clockwise" always means as seen from behind the mirror.</p>
+    </div>
+    <div class="card">
+      <h2>Calibration wizard</h2>
+      <ul class="steps" id="calSteps"></ul>
+      <div class="stepcard" id="calInstruction">Calibration teaches the app how each bolt moves the shadow, so it can give bolt-by-bolt instructions. It takes about 5 minutes. Redo it if you rotate the camera.</div>
+      <div class="progress"><div id="calProgress"></div></div>
+      <div class="muted" id="calProgressText" style="margin-top:6px"></div>
+      <div class="row">
+        <button id="btnCalStart" class="primary big">Start calibration</button>
+        <button id="btnCalAction" class="primary big" style="display:none">Measure</button>
+        <button id="btnCalCancel" style="display:none">Cancel</button>
+      </div>
+      <h2 style="margin-top:22px">Current calibration</h2>
+      <div id="calTable" class="muted">None yet.</div>
+      <div class="row">
+        <button id="btnCalExport">Export…</button>
+        <input type="file" id="fileCal" accept=".json" style="display:none"><button onclick="document.getElementById('fileCal').click()">Import…</button>
+        <button id="btnCalClear">Clear</button>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ FIELD -->
+<section id="tab-field">
+  <div class="grid">
+    <div class="card">
+      <h2>In-focus frame</h2>
+      <div class="drop" id="dropField">Drop a focused FITS frame here (10–30 s of a star-rich field), or
+        <input type="file" id="fileField" accept=".fits,.fit,.fts" style="display:none">
+        <div class="row" style="justify-content:center"><button onclick="document.getElementById('fileField').click()">Open FITS…</button><button id="btnFieldLatest">Use latest NINA frame</button><button id="btnFieldLive" class="primary">Live: analyse every new frame</button></div>
+      </div>
+      <canvas id="fieldCanvas" width="1200" height="675" style="margin-top:12px"></canvas>
+      <div class="muted" style="margin-top:6px">Orange whiskers show the direction and amount of star elongation (round stars have none).</div>
+    </div>
+    <div class="card">
+      <h2>Result</h2>
+      <div id="fieldSummary" class="muted">No frame analysed yet.</div>
+      <h2 style="margin-top:16px">Star size across the frame (FWHM)</h2>
+      <div class="g3" id="fieldGrid"></div>
+      <h2 style="margin-top:16px">Diagnosis</h2>
+      <ul class="diag" id="fieldDiag"></ul>
+      <details style="margin-top:10px"><summary class="muted">How to read this</summary>
+        <ul class="muted">
+          <li><b>One side or corner worse</b> than the opposite one → sensor tilt.</li>
+          <li><b>Outer stars stretched outwards</b> (radially) → coma corrector too close to the sensor, or collimation.</li>
+          <li><b>Outer stars stretched sideways</b> (tangentially) → corrector too far from the sensor.</li>
+          <li><b>Everything stretched the same way</b> → guiding/tracking, not optics.</li>
+        </ul></details>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>Focused-field collimation (coma centre)</h2>
+      <div class="bignum" id="comaNum" style="font-size:56px">–<small> %</small></div>
+      <div class="verdict" id="comaVerdict" style="font-size:20px"></div>
+      <div class="advice" id="comaAdvice" style="font-size:18px">For the final polish at f/4: focus, take 10–30 s frames of a rich star field, and turn on <b>Live</b>. The app finds where the coma pattern is centred (the white ring on the image). Collimation is perfect when that point sits at the frame centre.</div>
+      <div id="comaWiz"></div>
+      <div class="row"><button id="btnComaCal">Calibrate bolts on the focused field</button><button id="btnComaReset">Restart average</button></div>
+      <div class="muted" id="comaCalStatus" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Sensor tilt plate</h2>
+      <div class="bignum" id="tiltNum" style="font-size:56px">–<small> %</small></div>
+      <div class="verdict" id="tiltVerdict" style="font-size:20px"></div>
+      <div class="advice" id="tiltAdvice" style="font-size:18px">Tilt shows up as stars getting softer towards one side. If your camera has a tilt plate, calibrate its screws once and the app will tell you which to turn.</div>
+      <div id="tiltWiz"></div>
+      <div class="row"><button id="btnTiltCal">Calibrate tilt-plate screws</button></div>
+      <div class="muted" id="tiltCalStatus" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SECONDARY -->
+<section id="tab-secondary">
+  <div class="grid">
+    <div class="card">
+      <h2>Focuser view</h2>
+      <div class="row" style="margin-top:0">
+        <select id="daySource" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
+          <option value="">Choose a camera…</option>
+        </select>
+        <button id="btnDayCam" class="primary">Start camera</button>
+        <button id="btnDayFolder">Watch an image folder…</button>
+        <input type="file" id="fileSec" accept="image/*,.fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileSec').click()">Open photo…</button>
+      </div>
+      <div class="drop" id="dropSec" style="margin-top:10px">Camera in the focuser (or behind a sight tube), tube evenly lit from the front. You can also drop a photo here.</div>
+      <canvas id="secCanvas" width="800" height="800" style="margin-top:12px"></canvas>
+      <div class="muted" style="margin-top:6px"><b style="color:var(--cyan)">Cyan</b> secondary outline · <b style="color:#7CFC00">green</b> primary reflection · <b style="color:var(--orange)">orange</b> secondary's reflection (shadow) · dashed = saved reference</div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Secondary mirror <span class="muted" style="text-transform:none;letter-spacing:0">(green centred in cyan)</span></h2>
+        <div class="bignum" id="daySecNum" style="font-size:56px">–<small> %</small></div>
+        <div class="verdict" id="daySecVerdict" style="font-size:20px"></div>
+        <div class="advice" id="daySecAdvice" style="font-size:18px">Calibrate the secondary screws below to get screw-by-screw instructions.</div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Primary mirror <span class="muted" style="text-transform:none;letter-spacing:0">(orange vs green)</span></h2>
+        <div class="bignum" id="dayPriNum" style="font-size:56px">–<small> %</small></div>
+        <div class="verdict" id="dayPriVerdict" style="font-size:20px"></div>
+        <div class="advice" id="dayPriAdvice" style="font-size:18px"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Reference &amp; averaging</h2>
+        <div id="dayInfo" class="muted"></div>
+        <div class="row">
+          <button id="btnDayRef" class="primary">Save as known-good reference</button>
+          <button id="btnDayRefClear">Clear reference</button>
+          <button id="btnDayReset">Restart average</button>
+        </div>
+        <div class="muted" style="margin-top:8px;font-size:15px">Save a reference right after a star test (or artificial-star test) says collimation is excellent. Later daytime checks then compare against it, which allows for the Quattro's deliberate secondary offset. Keep the camera seated the same way each time.</div>
+      </div>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>Label the screws</h2>
+      <svg viewBox="0 0 480 320" style="width:100%;max-width:560px;display:block;margin:auto">
+        <g transform="translate(125,130)">
+          <ellipse rx="70" ry="95" fill="#141821" stroke="#2a3044" stroke-width="4"/>
+          <circle r="9" fill="#8d95a8"/>
+          <g font-size="22" font-weight="700" text-anchor="middle" fill="#0b0d12">
+            <circle cx="0" cy="-60" r="18" fill="#3fd5e6"/><text x="0" y="-52">1</text>
+            <circle cx="52" cy="30" r="18" fill="#ff9d3b"/><text x="52" y="38">2</text>
+            <circle cx="-52" cy="30" r="18" fill="#3ecf8e"/><text x="-52" y="38">3</text>
+          </g>
+          <text y="125" fill="#e6e9f0" font-size="15" text-anchor="middle">Secondary (front view)</text>
+          <text y="144" fill="#8d95a8" font-size="13" text-anchor="middle">1 nearest focuser, then clockwise</text>
+          <text y="162" fill="#8d95a8" font-size="13" text-anchor="middle">grey dot = centre bolt</text>
+        </g>
+        <g transform="translate(355,130)">
+          <circle r="85" fill="#141821" stroke="#2a3044" stroke-width="4"/>
+          <g font-size="22" font-weight="700" text-anchor="middle" fill="#0b0d12">
+            <circle cx="0" cy="-60" r="18" fill="#3fd5e6"/><text x="0" y="-52">A</text>
+            <circle cx="52" cy="30" r="18" fill="#ff9d3b"/><text x="52" y="38">B</text>
+            <circle cx="-52" cy="30" r="18" fill="#3ecf8e"/><text x="-52" y="38">C</text>
+          </g>
+          <text y="125" fill="#e6e9f0" font-size="15" text-anchor="middle">Primary (from behind)</text>
+          <text y="144" fill="#8d95a8" font-size="13" text-anchor="middle">same labels as the star tab</text>
+        </g>
+      </svg>
+      <p class="muted">Secondary tilt screws push the holder, while the centre bolt pulls it back. To tilt it, always <b>loosen first, then tighten</b>. The app lists its moves in that order. Leave the centre bolt alone unless the outline itself is off-centre.</p>
+    </div>
+    <div class="card">
+      <h2>Daytime calibration</h2>
+      <div class="row" style="margin-top:0">
+        <button id="btnDayCalSec" class="primary">Calibrate secondary screws</button>
+        <button id="btnDayCalPri">Calibrate primary bolts (daytime)</button>
+      </div>
+      <ul class="steps" id="dayCalSteps" style="margin-top:10px"></ul>
+      <div class="stepcard" id="dayCalInstruction">Each calibration nudges one screw at a time and watches how the view moves. It takes a few minutes, and you redo it only if you move or re-seat the camera.</div>
+      <div class="progress"><div id="dayCalProgress"></div></div>
+      <div class="muted" id="dayCalProgressText" style="margin-top:6px"></div>
+      <div class="row">
+        <button id="btnDayCalAction" class="primary big" style="display:none">Measure</button>
+        <button id="btnDayCalCancel" style="display:none">Cancel</button>
+      </div>
+      <div id="dayCalStatus" class="muted" style="margin-top:12px"></div>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ HISTORY -->
+<section id="tab-history">
+  <div class="card">
+    <h2>Collimation over time</h2>
+    <canvas id="histLogCanvas" width="1400" height="300"></canvas>
+    <div class="row">
+      <select id="histFilter" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
+        <option value="">All entries</option><option value="collimate">Star collimation</option><option value="coma">Focused-field</option>
+        <option value="lock">Lock-screw checks</option><option value="field">Field checks</option><option value="day">Daytime checks</option><option value="cal">Calibrations</option>
+      </select>
+      <button id="btnHistCsv">Export CSV</button><button id="btnHistJson">Export JSON</button>
+      <input type="file" id="fileHist" accept=".json" style="display:none"><button onclick="document.getElementById('fileHist').click()">Import JSON…</button>
+      <button id="btnHistClear">Clear history</button>
+    </div>
+    <div id="histTable" style="margin-top:12px;max-height:60vh;overflow:auto"></div>
+  </div>
+</section>
+<!-- ============================================================ HELP -->
+<section id="tab-help">
+  <div class="card help" style="max-width:900px">
+    <h3>One-time setup</h3>
+    <ol>
+      <li>Open this file in <b>Microsoft Edge</b> or <b>Google Chrome</b> on the imaging PC. Firefox can't watch folders.</li>
+      <li>In NINA: <i>Options → Imaging → File settings</i>, set the format to <b>FITS</b>.</li>
+      <li>Click <b>Connect NINA folder</b> and choose tonight's image folder, or the folder NINA puts snapshots in. Pick the most specific folder you can, because a huge archive folder is slow to watch. The app remembers it, so next time just click <b>Reconnect</b>.</li>
+    </ol>
+    <h3>Each session</h3>
+    <ol>
+      <li>Let the scope cool with the fan on. Point at a bright star (mag 2–4) and <b>centre it</b> (an off-centre star gives a lopsided donut even when collimated).</li>
+      <li>Defocus until the donut is roughly 60–100 px across.</li>
+      <li>In NINA's Imaging tab set a short snapshot (start at 1–2 s; the star must not saturate) and turn on <b>Loop</b> and <b>Save</b>.</li>
+      <li><b>Calibrate bolts</b> tab: do this once (and again if you rotate the camera).</li>
+      <li><b>Collimate</b> tab: wait for the average to settle, make the suggested turn, recentre the star if it moved, then press <b>I've adjusted</b>. Repeat until you're in the green.</li>
+      <li>Tighten the locking screws and check the reading didn't change.</li>
+      <li>Focus, take a 10–30 s frame, and check it in <b>Field check</b>.</li>
+    </ol>
+    <h3>Daytime checks (no stars needed)</h3>
+    <ol>
+      <li>Put a camera in the focuser (your guide camera with a short lens, or behind a sight tube) and light the tube evenly from the front. A white sheet or flat panel works well.</li>
+      <li><b>Daytime: focuser view</b> tab: pick the camera and press <b>Start camera</b>. If your guide camera doesn't appear in the list, save frames from its own software into a folder and use <b>Watch an image folder</b>.</li>
+      <li>Calibrate the secondary screws once, then follow the instructions until the secondary reads green.</li>
+      <li>The primary can only be judged in daylight against a <b>reference</b>. After a star (or artificial-star) test confirms excellent collimation, press <b>Save as known-good reference</b>. Later daytime checks show how far you've drifted from it, with bolt instructions once you've done the daytime primary calibration.</li>
+      <li>An artificial star 20 m or more away also works with the <b>Collimate</b> tab in daylight. It doesn't need to be in focus, only defocused into a donut.</li>
+    </ol>
+    <h3>Extras</h3>
+    <ul>
+      <li><b>Audio</b> (top right): the app reads each adjustment aloud and beeps faster as you get closer, so you can work at the back of the tube without watching the screen. Turn it on with a click, because browsers need one before they'll play sound.</li>
+      <li><b>NINA control</b> (Collimate tab): with NINA's <i>Advanced API</i> plugin installed, the app takes each exposure itself. Frames still arrive through the connected folder. Set the exposures in Settings.</li>
+      <li><b>Focused-field collimation</b> (Field check tab): for the final polish, focus, turn on <b>Live</b> and use 10–30 s exposures. The white ring shows where the coma pattern is centred; collimation is perfect when it sits on the cyan cross. Calibrate the bolts on the focused field once.</li>
+      <li><b>Sensor tilt plate</b>: same idea. Calibrate the tilt-plate screws once, then follow the instructions.</li>
+      <li><b>Lock-screw check</b>: measures before and after tightening the locking screws, and warns if the locks pulled things out of line.</li>
+      <li><b>Drift chart</b>: uses the altitude and temperature NINA writes into each FITS file, to show whether the primary shifts as the tube tilts or cools.</li>
+      <li><b>Camera rotation</b>: if NINA writes the rotation angle into the FITS header (or you enter it in Settings), calibrations are rotated automatically when the camera is turned. If instructions start making things worse after a rotation, switch "Rotation direction" in Settings.</li>
+      <li><b>History</b>: every settled reading, check and calibration is logged here, with CSV/JSON export.</li>
+    </ul>
+    <h3>Tips</h3>
+    <ul>
+      <li>The app deliberately suggests a bit less than the full correction, because seeing makes single frames jump around. Several small steps beat one big one.</li>
+      <li>Poor seeing? Increase "frames to average" in Settings.</li>
+      <li>Try <b>Night mode</b> to keep your dark adaptation; it also suits remote desktop.</li>
+      <li>Everything runs locally in your browser. Nothing is uploaded.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<dialog id="dlgSettings" style="max-height:90vh;overflow:auto">
+  <h2 style="margin-top:0">Settings</h2>
+  <label>Frames to average <input type="number" id="setAverage" min="1" max="50"></label>
+  <label>Correction gain (0.3–1) <input type="number" id="setGain" min="0.2" max="1" step="0.05"></label>
+  <label>Calibration test turn <select id="setTurn"><option value="0.0625">1/16 turn</option><option value="0.125">1/8 turn</option><option value="0.25">1/4 turn</option></select></label>
+  <label>Saturation level (ADU) <input type="number" id="setSat"></label>
+  <label>Arrow exaggeration <input type="number" id="setArrow" min="1" max="30"></label>
+  <label>Image scale (″/px) <input type="number" id="setScale" step="0.01"></label>
+  <label>Folder depth to watch <input type="number" id="setDepth" min="0" max="6"></label>
+  <label>Check folder every (ms) <input type="number" id="setPoll" min="300" step="100"></label>
+  <h3 style="margin:16px 0 4px">Audio</h3>
+  <label>Spoken instructions <select id="setVoice"><option value="1">On</option><option value="0">Off</option></select></label>
+  <label>Proximity beeps <select id="setBeeps"><option value="1">On</option><option value="0">Off</option></select></label>
+  <h3 style="margin:16px 0 4px">NINA Advanced API</h3>
+  <label>Host <input type="text" id="setNinaHost"></label>
+  <label>Port <input type="number" id="setNinaPort"></label>
+  <label>Donut exposure (s) <input type="number" id="setDonutExp" step="0.1"></label>
+  <label>Focused-field exposure (s) <input type="number" id="setFieldExp" step="1"></label>
+  <label>Gain (blank = NINA default) <input type="text" id="setGainNina"></label>
+  <h3 style="margin:16px 0 4px">Camera rotation</h3>
+  <label>Camera angle (°) if not in FITS header <input type="text" id="setCamAngle" placeholder="e.g. 92.5"></label>
+  <label>Rotation direction <select id="setRotSign"><option value="1">Normal</option><option value="-1">Reversed</option></select></label>
+  <h3 style="margin:16px 0 4px">Tilt plate</h3>
+  <label>Number of tilt screws <select id="setTiltScrews"><option value="3">3</option><option value="4">4</option></select></label>
+  <div class="row" style="justify-content:flex-end"><button id="btnSetCancel">Cancel</button><button id="btnSetSave" class="primary">Save</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+/* Collimation Assistant - analysis core (no DOM). Works in browsers and Node. */
+const Core = (() => {
+  "use strict";
+
+  // ------------------------------------------------------------------ FITS
+  function parseFITS(buf) {
+    const u8 = new Uint8Array(buf);
+    const hdr = {};
+    let off = 0, done = false;
+    while (!done) {
+      if (off + 2880 > u8.length) throw new Error("Truncated FITS header");
+      for (let i = 0; i < 36; i++) {
+        let card = "";
+        for (let k = 0; k < 80; k++) card += String.fromCharCode(u8[off + i * 80 + k]);
+        const key = card.slice(0, 8).trim();
+        if (key === "END") { done = true; break; }
+        if (card[8] === "=") {
+          let v = card.slice(10).trim();
+          if (v.startsWith("'")) hdr[key] = v.slice(1, v.indexOf("'", 1)).trim();
+          else { const n = Number(v.split("/")[0].trim()); hdr[key] = isNaN(n) ? v.split("/")[0].trim() : n; }
+        }
+      }
+      off += 2880;
+    }
+    const bitpix = hdr.BITPIX, w = hdr.NAXIS1, h = hdr.NAXIS2;
+    if (!w || !h) throw new Error("FITS has no 2-D image");
+    const bscale = hdr.BSCALE ?? 1, bzero = hdr.BZERO ?? 0;
+    const bpp = Math.abs(bitpix) / 8, n = w * h;
+    if (off + n * bpp > u8.length) throw new Error("Truncated FITS data (file still being written?)");
+    const dv = new DataView(buf, off);
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let v;
+      switch (bitpix) {
+        case 8: v = dv.getUint8(i); break;
+        case 16: v = dv.getInt16(i * 2, false); break;
+        case 32: v = dv.getInt32(i * 4, false); break;
+        case -32: v = dv.getFloat32(i * 4, false); break;
+        case -64: v = dv.getFloat64(i * 8, false); break;
+        default: throw new Error("Unsupported BITPIX " + bitpix);
+      }
+      out[i] = v * bscale + bzero;
+    }
+    return { w, h, data: out, hdr };
+  }
+
+  // ------------------------------------------------------------------ stats
+  function percentileOf(arr, p) {
+    if (!arr.length) return NaN;
+    const a = Float32Array.from(arr).sort();
+    const idx = Math.min(a.length - 1, Math.max(0, Math.round((p / 100) * (a.length - 1))));
+    return a[idx];
+  }
+  function sampleStats(data, maxSamples = 200000) {
+    const step = Math.max(1, Math.floor(data.length / maxSamples));
+    const s = new Float32Array(Math.ceil(data.length / step));
+    let k = 0;
+    for (let i = 0; i < data.length; i += step) s[k++] = data[i];
+    const a = s.subarray(0, k).sort();
+    const med = a[k >> 1];
+    const dev = new Float32Array(k);
+    for (let i = 0; i < k; i++) dev[i] = Math.abs(a[i] - med);
+    dev.sort();
+    return { bg: med, sigma: Math.max(1.4826 * dev[k >> 1], 1e-6), sorted: a };
+  }
+  function otsu(values, bins = 256) {
+    let lo = Infinity, hi = -Infinity;
+    for (const v of values) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (hi <= lo) return lo;
+    const hist = new Float64Array(bins), bw = (hi - lo) / bins;
+    for (const v of values) hist[Math.min(bins - 1, Math.floor((v - lo) / bw))]++;
+    let total = 0, sumAll = 0;
+    for (let i = 0; i < bins; i++) { total += hist[i]; sumAll += hist[i] * (lo + (i + 0.5) * bw); }
+    let w0 = 0, s0 = 0, best = -1, bestT = lo;
+    for (let i = 0; i < bins; i++) {
+      w0 += hist[i]; s0 += hist[i] * (lo + (i + 0.5) * bw);
+      const w1 = total - w0;
+      if (!w0 || !w1) continue;
+      const m0 = s0 / w0, m1 = (sumAll - s0) / w1;
+      const b = w0 * w1 * (m0 - m1) ** 2;
+      if (b > best) { best = b; bestT = lo + (i + 0.5) * bw; }
+    }
+    return bestT;
+  }
+
+  // ------------------------------------------------------------------ filters / morphology
+  function blur(data, w, h, sigma) {
+    const r = Math.max(1, Math.ceil(3 * sigma));
+    const k = new Float32Array(2 * r + 1);
+    let s = 0;
+    for (let i = -r; i <= r; i++) { k[i + r] = Math.exp(-0.5 * (i / sigma) ** 2); s += k[i + r]; }
+    for (let i = 0; i < k.length; i++) k[i] /= s;
+    const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        let acc = 0;
+        for (let j = -r; j <= r; j++) {
+          const xx = x + j < 0 ? -(x + j) - 1 : x + j >= w ? 2 * w - (x + j) - 1 : x + j;
+          acc += data[row + Math.min(w - 1, Math.max(0, xx))] * k[j + r];
+        }
+        tmp[row + x] = acc;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let acc = 0;
+        for (let j = -r; j <= r; j++) {
+          const yy = y + j < 0 ? -(y + j) - 1 : y + j >= h ? 2 * h - (y + j) - 1 : y + j;
+          acc += tmp[Math.min(h - 1, Math.max(0, yy)) * w + x] * k[j + r];
+        }
+        out[y * w + x] = acc;
+      }
+    }
+    return out;
+  }
+  function bin(data, w, h, b) {
+    const bw = Math.floor(w / b), bh = Math.floor(h / b), out = new Float32Array(bw * bh);
+    for (let y = 0; y < bh; y++)
+      for (let x = 0; x < bw; x++) {
+        let s = 0;
+        for (let j = 0; j < b; j++) { const row = (y * b + j) * w + x * b; for (let i = 0; i < b; i++) s += data[row + i]; }
+        out[y * bw + x] = s / (b * b);
+      }
+    return { data: out, w: bw, h: bh };
+  }
+  function components(mask, w, h, onlyLargest) {
+    const lab = new Int32Array(w * h), stack = new Int32Array(w * h);
+    let n = 0, best = 0, bestSize = 0;
+    const comps = [];
+    for (let i = 0; i < w * h; i++) {
+      if (!mask[i] || lab[i]) continue;
+      n++;
+      let sp = 0, size = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+      stack[sp++] = i; lab[i] = n;
+      while (sp) {
+        const p = stack[--sp]; size++;
+        const x = p % w, y = (p - x) / w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x > 0 && mask[p - 1] && !lab[p - 1]) { lab[p - 1] = n; stack[sp++] = p - 1; }
+        if (x < w - 1 && mask[p + 1] && !lab[p + 1]) { lab[p + 1] = n; stack[sp++] = p + 1; }
+        if (y > 0 && mask[p - w] && !lab[p - w]) { lab[p - w] = n; stack[sp++] = p - w; }
+        if (y < h - 1 && mask[p + w] && !lab[p + w]) { lab[p + w] = n; stack[sp++] = p + w; }
+      }
+      if (!onlyLargest) comps.push({ id: n, size, x0, x1, y0, y1 });
+      if (size > bestSize) { bestSize = size; best = n; }
+    }
+    return { lab, n, best, bestSize, comps };
+  }
+  function largest(mask, w, h) {
+    const { lab, best } = components(mask, w, h, true);
+    const out = new Uint8Array(w * h);
+    if (best) for (let i = 0; i < out.length; i++) out[i] = lab[i] === best ? 1 : 0;
+    return out;
+  }
+  function count(mask) { let c = 0; for (let i = 0; i < mask.length; i++) c += mask[i]; return c; }
+  function fillHoles(mask, w, h) {
+    const reach = new Uint8Array(w * h), stack = new Int32Array(w * h);
+    let sp = 0;
+    const push = (p) => { if (!mask[p] && !reach[p]) { reach[p] = 1; stack[sp++] = p; } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (sp) {
+      const p = stack[--sp], x = p % w, y = (p - x) / w;
+      if (x > 0) push(p - 1); if (x < w - 1) push(p + 1); if (y > 0) push(p - w); if (y < h - 1) push(p + w);
+    }
+    const out = new Uint8Array(w * h);
+    for (let i = 0; i < out.length; i++) out[i] = reach[i] ? 0 : 1;
+    return out;
+  }
+  function erode(mask, w, h, it = 1) {
+    let m = mask;
+    for (let t = 0; t < it; t++) {
+      const o = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const p = y * w + x;
+          o[p] = m[p] && x > 0 && x < w - 1 && y > 0 && y < h - 1 && m[p - 1] && m[p + 1] && m[p - w] && m[p + w] ? 1 : 0;
+        }
+      m = o;
+    }
+    return m;
+  }
+  function dilate(mask, w, h, it = 1) {
+    let m = mask;
+    for (let t = 0; t < it; t++) {
+      const o = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const p = y * w + x;
+          o[p] = m[p] || (x > 0 && m[p - 1]) || (x < w - 1 && m[p + 1]) || (y > 0 && m[p - w]) || (y < h - 1 && m[p + w]) ? 1 : 0;
+        }
+      m = o;
+    }
+    return m;
+  }
+  const closing = (m, w, h, it) => erode(dilate(m, w, h, it), w, h, it);
+  const opening = (m, w, h, it) => dilate(erode(m, w, h, it), w, h, it);
+
+  // ------------------------------------------------------------------ circles
+  function fitCircle(xs, ys) {
+    const n = xs.length;
+    if (n < 5) return null;
+    let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sxb = 0, syb = 0, sb = 0;
+    for (let i = 0; i < n; i++) {
+      const x = xs[i], y = ys[i], b = x * x + y * y;
+      sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; sxb += x * b; syb += y * b; sb += b;
+    }
+    const A = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]], B = [sxb, syb, sb];
+    const sol = solve3(A, B);
+    if (!sol) return null;
+    const cx = sol[0] / 2, cy = sol[1] / 2;
+    return { cx, cy, r: Math.sqrt(Math.max(sol[2] + cx * cx + cy * cy, 0)) };
+  }
+  function solve3(A, B) {
+    const M = A.map((r, i) => [...r, B[i]]);
+    for (let c = 0; c < 3; c++) {
+      let p = c;
+      for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) < 1e-12) return null;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < 3; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return [M[0][3] / M[0][0], M[1][3] / M[1][1], M[2][3] / M[2][2]];
+  }
+  function maskCircle(mask, w, h) {
+    const er = erode(mask, w, h, 1), xs = [], ys = [];
+    let sx = 0, sy = 0, n = 0;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        if (mask[p]) { sx += x; sy += y; n++; if (!er[p]) { xs.push(x); ys.push(y); } }
+      }
+    const c = fitCircle(xs, ys);
+    if (c) return c;
+    return { cx: sx / Math.max(n, 1), cy: sy / Math.max(n, 1), r: Math.sqrt(n / Math.PI) };
+  }
+
+  // ------------------------------------------------------------------ donut
+  function analyseDonut(img, opt = {}) {
+    const level = opt.level ?? 0.25, minR = opt.minRadius ?? 8, sat = opt.saturation ?? 65535;
+    const { w, h, data } = img;
+    const st = sampleStats(data);
+    const b = Math.max(1, Math.floor(Math.max(w, h) / 900));
+    const bd = b > 1 ? bin(data, w, h, b) : { data, w, h };
+    const bsm = blur(bd.data, bd.w, bd.h, 1.5);
+    const bmask = new Uint8Array(bd.w * bd.h);
+    const thr = st.bg + 6 * st.sigma / b;
+    for (let i = 0; i < bmask.length; i++) bmask[i] = bsm[i] > thr ? 1 : 0;
+    const C = components(bmask, bd.w, bd.h, false);
+    const base = { ok: false, thumb: bd, bin: b, bg: st.bg };
+    if (!C.best || C.bestSize * b * b < Math.PI * minR * minR * 0.3)
+      return { ...base, message: "No defocused star found - check exposure / pointing." };
+    const cc = C.comps.find((c) => c.id === C.best);
+    const ext = Math.max(cc.x1 - cc.x0, cc.y1 - cc.y0) * b;
+    const pad = Math.floor(0.3 * ext) + 10;
+    const x0 = Math.max(cc.x0 * b - pad, 0), x1 = Math.min((cc.x1 + 1) * b + pad, w);
+    const y0 = Math.max(cc.y0 * b - pad, 0), y1 = Math.min((cc.y1 + 1) * b + pad, h);
+    const cw = x1 - x0, ch = y1 - y0;
+    const raw = new Float32Array(cw * ch);
+    let peak = -Infinity;
+    for (let y = 0; y < ch; y++)
+      for (let x = 0; x < cw; x++) {
+        const v = data[(y + y0) * w + x + x0];
+        raw[y * cw + x] = v - st.bg;
+        if (v > peak) peak = v;
+      }
+    const sm = blur(raw, cw, ch, 1.5);
+    const det0 = new Uint8Array(cw * ch);
+    for (let i = 0; i < det0.length; i++) det0[i] = sm[i] > 6 * st.sigma ? 1 : 0;
+    const det = largest(det0, cw, ch);
+    const vals = [];
+    for (let i = 0; i < det.length; i++) if (det[i]) vals.push(sm[i]);
+    const ringLevel = percentileOf(vals, 90);
+    const rm = new Uint8Array(cw * ch);
+    for (let i = 0; i < rm.length; i++) rm[i] = sm[i] > level * ringLevel ? 1 : 0;
+    const ring = largest(rm, cw, ch);
+    const disc = fillHoles(ring, cw, ch);
+    const sh0 = new Uint8Array(cw * ch);
+    for (let i = 0; i < sh0.length; i++) sh0[i] = disc[i] && !ring[i] ? 1 : 0;
+    const shadow = largest(sh0, cw, ch);
+    const crop = { x0, y0, w: cw, h: ch, data: raw };
+    const o = maskCircle(disc, cw, ch);
+    const base2 = { ...base, crop, outer: { cx: o.cx + x0, cy: o.cy + y0, r: o.r } };
+    if (o.r < minR) return { ...base2, message: "Star too small - defocus further." };
+    if (count(shadow) < Math.PI * (0.1 * o.r) ** 2)
+      return { ...base2, message: "No central shadow - defocus further (aim for a donut ~60-100 px across)." };
+    const ci = Math.round(o.cy) * cw + Math.round(o.cx);
+    if (!disc[ci]) return { ...base2, message: "Shadow breaks through the disc - collimation is far out; use the Cheshire/laser first." };
+    const s = maskCircle(shadow, cw, ch);
+    let sw = 0, swx = 0, swy = 0;
+    for (let y = 0; y < ch; y++)
+      for (let x = 0; x < cw; x++) {
+        const p = y * cw + x;
+        if (ring[p] && sm[p] > 0) { sw += sm[p]; swx += sm[p] * (x - o.cx); swy += sm[p] * (y - o.cy); }
+      }
+    const dx = s.cx - o.cx, dy = s.cy - o.cy;
+    const saturated = peak >= 0.98 * sat;
+    return {
+      ...base2,
+      ok: true,
+      message: saturated ? "Star saturated - shorten exposure" : "OK",
+      inner: { cx: s.cx + x0, cy: s.cy + y0, r: s.r },
+      dx, dy,
+      nx: dx / o.r, ny: dy / o.r,
+      offsetFrac: Math.hypot(dx, dy) / o.r,
+      ringDx: sw ? swx / sw : NaN, ringDy: sw ? swy / sw : NaN,
+      peak, saturated,
+      fieldPos: [(o.cx + x0) / w, (o.cy + y0) / h],
+    };
+  }
+  function verdict(f) {
+    if (!isFinite(f)) return { text: "-", level: 0 };
+    if (f < 0.02) return { text: "Excellent - leave it alone", level: 3 };
+    if (f < 0.05) return { text: "Good - tweak only if corners show coma", level: 2 };
+    if (f < 0.1) return { text: "Needs a small tweak", level: 1 };
+    return { text: "Needs adjustment", level: 0 };
+  }
+
+  // ------------------------------------------------------------------ calibration
+  function prescribe(J, off, opt = {}) {
+    // J: [[jx0,jx1,jx2],[jy0,jy1,jy2]] normalised offset per +1 turn (clockwise)
+    const gain = opt.gain ?? 0.7, step = opt.step ?? 1 / 16, maxTurn = opt.maxTurn ?? 0.5;
+    const names = opt.names ?? ["A", "B", "C"];
+    const t = [-gain * off[0], -gain * off[1]];
+    const nb = J[0].length;
+    const q = (v) => Math.max(-maxTurn, Math.min(maxTurn, Math.round(v / step) * step));
+    let single = null;
+    for (let i = 0; i < nb; i++) {
+      const c0 = J[0][i], c1 = J[1][i], cc = c0 * c0 + c1 * c1;
+      const tt = cc > 1e-12 ? (c0 * t[0] + c1 * t[1]) / cc : 0;
+      const res = Math.hypot(t[0] - c0 * tt, t[1] - c1 * tt);
+      if (!single || res < single.res) single = { res, bolt: i, turns: q(tt) };
+    }
+    // minimum-norm: x = J^T (J J^T)^-1 t
+    let a = 0, bb = 0, d = 0;
+    for (let i = 0; i < nb; i++) { a += J[0][i] ** 2; bb += J[0][i] * J[1][i]; d += J[1][i] ** 2; }
+    const det = a * d - bb * bb;
+    let combo = [];
+    if (Math.abs(det) > 1e-12) {
+      const u = (d * t[0] - bb * t[1]) / det, v = (-bb * t[0] + a * t[1]) / det;
+      combo = J[0].map((_, i) => ({ bolt: i, turns: q(J[0][i] * u + J[1][i] * v) }));
+    }
+    return { single: { ...single, name: names[single.bolt] }, combo: combo.map((c) => ({ ...c, name: names[c.bolt] })) };
+  }
+  function fmtTurn(t) {
+    if (!t) return "no change";
+    const a = Math.abs(t);
+    let txt = a.toFixed(2);
+    for (const d of [1, 2, 4, 8, 16]) {
+      const n = a * d;
+      if (Math.abs(n - Math.round(n)) < 1e-6) {
+        const whole = Math.floor(Math.round(n) / d), rem = Math.round(n) % d;
+        txt = ((whole ? whole + " " : "") + (rem ? rem + "/" + d : "")).trim();
+        break;
+      }
+    }
+    return `${txt} turn ${t > 0 ? "clockwise" : "anticlockwise"}`;
+  }
+
+  // ------------------------------------------------------------------ field map
+  function adaptiveMoments(cut, size, x0, y0) {
+    let cx = x0, cy = y0, a = 4, b = 0, c = 4; // weight covariance [[a,b],[b,c]]
+    let M = null;
+    for (let it = 0; it < 40; it++) {
+      const det = a * c - b * b;
+      if (det <= 1e-6) return null;
+      const ia = c / det, ib = -b / det, ic = a / det;
+      let s = 0, sx = 0, sy = 0;
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          const dx = x - cx, dy = y - cy;
+          const wgt = Math.exp(-0.5 * (ia * dx * dx + 2 * ib * dx * dy + ic * dy * dy)) * cut[y * size + x];
+          s += wgt; sx += wgt * x; sy += wgt * y;
+        }
+      if (s <= 0) return null;
+      const ncx = sx / s, ncy = sy / s;
+      let mxx = 0, mxy = 0, myy = 0;
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          const dx = x - cx, dy = y - cy;
+          const wgt = Math.exp(-0.5 * (ia * dx * dx + 2 * ib * dx * dy + ic * dy * dy)) * cut[y * size + x];
+          const ex = x - ncx, ey = y - ncy;
+          mxx += wgt * ex * ex; mxy += wgt * ex * ey; myy += wgt * ey * ey;
+        }
+      mxx /= s; mxy /= s; myy /= s;
+      if (mxx <= 0 || myy <= 0 || mxx * myy - mxy * mxy <= 0) return null;
+      const na = 2 * mxx, nb = 2 * mxy, nc = 2 * myy;
+      const conv = Math.abs(na - a) + Math.abs(nc - c) + Math.abs(nb - b) + Math.abs(ncx - cx) + Math.abs(ncy - cy);
+      a = na; b = nb; c = nc; cx = ncx; cy = ncy;
+      M = [a, b, c];
+      if (a > size * size || c > size * size) return null;
+      if (conv < 1e-4) break;
+    }
+    if (!M) return null;
+    const [xx, xy, yy] = M, tr = xx + yy, dt = xx * yy - xy * xy;
+    const disc = Math.sqrt(Math.max(tr * tr / 4 - dt, 0));
+    const l1 = tr / 2 + disc, l2 = Math.max(tr / 2 - disc, 1e-6);
+    return {
+      x: cx, y: cy,
+      fwhm: 2.3548 * Math.sqrt(Math.sqrt(l1 * l2)),
+      ecc: Math.sqrt(Math.max(1 - l2 / l1, 0)),
+      angle: 0.5 * Math.atan2(2 * xy, xx - yy),
+      e1: (xx - yy) / tr, e2: (2 * xy) / tr,
+    };
+  }
+
+  function measureStars(img, opt = {}) {
+    const { w, h, data } = img;
+    const nsig = opt.nsigma ?? 8, box = opt.box ?? 12, maxStars = opt.maxStars ?? 500, sat = opt.saturation ?? 65535;
+    const st = sampleStats(data);
+    const sm = blur(data, w, h, 1.0);
+    const mask = new Uint8Array(w * h);
+    const thr = st.bg + nsig * st.sigma;
+    for (let i = 0; i < mask.length; i++) mask[i] = sm[i] > thr ? 1 : 0;
+    const C = components(mask, w, h, false);
+    const cands = [];
+    for (const cp of C.comps) {
+      const cw = cp.x1 - cp.x0 + 1, chh = cp.y1 - cp.y0 + 1;
+      if (cp.size < 3 || cw > 4 * box || chh > 4 * box) continue;
+      let pk = -Infinity, px = 0, py = 0;
+      for (let y = cp.y0; y <= cp.y1; y++)
+        for (let x = cp.x0; x <= cp.x1; x++) {
+          const p = y * w + x;
+          if (C.lab[p] === cp.id && data[p] > pk) { pk = data[p]; px = x; py = y; }
+        }
+      if (pk >= 0.95 * sat) continue;
+      cands.push({ pk, px, py });
+    }
+    cands.sort((p, q) => q.pk - p.pk);
+    const size = 2 * box + 1, stars = [];
+    const cut = new Float32Array(size * size);
+    for (const cd of cands) {
+      if (stars.length >= maxStars) break;
+      const x0 = cd.px - box, y0 = cd.py - box;
+      if (x0 < 0 || y0 < 0 || x0 + size > w || y0 + size > h) continue;
+      const ann = [];
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          const v = data[(y0 + y) * w + x0 + x];
+          cut[y * size + x] = v;
+          if (Math.hypot(x - box, y - box) > box - 2) ann.push(v);
+        }
+      const lb = percentileOf(ann, 50);
+      for (let i = 0; i < cut.length; i++) cut[i] -= lb;
+      const m = adaptiveMoments(cut, size, box, box);
+      if (!m || !(m.fwhm > 1 && m.fwhm < box)) continue;
+      stars.push({ x: m.x + x0, y: m.y + y0, fwhm: m.fwhm, ecc: m.ecc, angle: m.angle, e1: m.e1, e2: m.e2, peak: cd.pk - st.bg });
+    }
+    return stars;
+  }
+
+  const median = (a) => percentileOf(a, 50);
+
+  // weighted linear least squares: rows of A (n x p), b (n), w (n). Returns {x, cov, rms}
+  function lstsq(A, b, w) {
+    const n = A.length, p = A[0].length;
+    const N = Array.from({ length: p }, () => new Float64Array(p)), y = new Float64Array(p);
+    for (let i = 0; i < n; i++) {
+      const wi = w ? w[i] : 1, r = A[i];
+      for (let j = 0; j < p; j++) { y[j] += wi * r[j] * b[i]; for (let k = 0; k < p; k++) N[j][k] += wi * r[j] * r[k]; }
+    }
+    const inv = invert(N);
+    if (!inv) return null;
+    const x = inv.map((row) => row.reduce((s, v, k) => s + v * y[k], 0));
+    let ss = 0, sw = 0;
+    for (let i = 0; i < n; i++) { const wi = w ? w[i] : 1; const r = A[i].reduce((s, v, k) => s + v * x[k], 0) - b[i]; ss += wi * r * r; sw += wi; }
+    const s2 = ss / Math.max(1, n - p) * (n / Math.max(sw, 1e-12));
+    return { x, cov: inv.map((row) => row.map((v) => v * s2)), rms: Math.sqrt(ss / Math.max(sw, 1e-12)) };
+  }
+  function invert(M) {
+    const p = M.length, A = M.map((r, i) => [...r, ...Array.from({ length: p }, (_, k) => (k === i ? 1 : 0))]);
+    for (let c = 0; c < p; c++) {
+      let piv = c;
+      for (let r = c + 1; r < p; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+      if (Math.abs(A[piv][c]) < 1e-14) return null;
+      [A[c], A[piv]] = [A[piv], A[c]];
+      const d = A[c][c];
+      for (let k = 0; k < 2 * p; k++) A[c][k] /= d;
+      for (let r = 0; r < p; r++) if (r !== c) { const f = A[r][c]; if (f) for (let k = 0; k < 2 * p; k++) A[r][k] -= f * A[c][k]; }
+    }
+    return A.map((r) => r.slice(p));
+  }
+
+  /* Coma / aberration centre from a focused field.
+     Star ellipticity (spin-2: e1, e2) from miscollimation coma grows away from the
+     "coma-free point" P:  e = k * ((u-px)^2-(v-py)^2, 2(u-px)(v-py)) + constant.
+     The constant absorbs uniform elongation (guiding, astigmatism). The fit is linear
+     in (k, k*px, k*py, c1, c2). u, v are normalised by the half-diagonal. */
+  function fitComa(stars, w, h) {
+    const R = Math.hypot(w, h) / 2;
+    let use = stars.filter((s) => isFinite(s.e1) && isFinite(s.e2));
+    let fit = null;
+    for (let pass = 0; pass < 3 && use.length >= 20; pass++) {
+      const A = [], b = [], wt = [];
+      for (const s of use) {
+        const u = (s.x - w / 2) / R, v = (s.y - h / 2) / R;
+        A.push([u * u - v * v, -2 * u, 2 * v, 1, 0]); b.push(s.e1); wt.push(1);
+        A.push([2 * u * v, -2 * v, -2 * u, 0, 1]); b.push(s.e2); wt.push(1);
+      }
+      fit = lstsq(A, b, wt);
+      if (!fit) return null;
+      const lim = 3 * fit.rms;
+      const keep = use.filter((s, i) => {
+        const r1 = A[2 * i].reduce((t, v, k) => t + v * fit.x[k], 0) - s.e1, r2 = A[2 * i + 1].reduce((t, v, k) => t + v * fit.x[k], 0) - s.e2;
+        return Math.hypot(r1, r2) < lim * 1.5;
+      });
+      if (keep.length === use.length) break;
+      use = keep;
+    }
+    if (!fit) return null;
+    const [k, kp, kq, c1, c2] = fit.x, sk = Math.sqrt(Math.max(fit.cov[0][0], 0));
+    const signif = Math.abs(k) / Math.max(sk, 1e-12);
+    const px = kp / k, py = kq / k;
+    // propagate errors for px, py (first order)
+    const ep = Math.sqrt(Math.max(fit.cov[1][1] / (k * k) + (kp * kp * fit.cov[0][0]) / k ** 4 - (2 * kp * fit.cov[0][1]) / k ** 3, 0));
+    const eq = Math.sqrt(Math.max(fit.cov[2][2] / (k * k) + (kq * kq * fit.cov[0][0]) / k ** 4 - (2 * kq * fit.cov[0][2]) / k ** 3, 0));
+    return {
+      k, signif, px, py, ep, eq, c1, c2, n: use.length, R,
+      cxPix: w / 2 + px * R, cyPix: h / 2 + py * R,
+      offsetFrac: Math.hypot(px, py),
+      usable: signif > 4 && Math.hypot(px, py) < 1.5,
+    };
+  }
+
+  /* Sensor tilt: plane fit of FWHM across the frame. Returns the FWHM change across
+     half the frame (as a fraction of the centre FWHM) along x and y. */
+  function fitTilt(stars, w, h) {
+    let use = stars.slice(), fit = null;
+    for (let pass = 0; pass < 3 && use.length >= 15; pass++) {
+      const A = use.map((s) => [1, (s.x - w / 2) / (w / 2), (s.y - h / 2) / (h / 2)]);
+      fit = lstsq(A, use.map((s) => s.fwhm));
+      if (!fit) return null;
+      const lim = 3 * fit.rms;
+      const keep = use.filter((s, i) => Math.abs(A[i].reduce((t, v, k) => t + v * fit.x[k], 0) - s.fwhm) < lim);
+      if (keep.length === use.length) break;
+      use = keep;
+    }
+    if (!fit) return null;
+    const [a, bx, by] = fit.x;
+    return { centre: a, tx: bx / a, ty: by / a, mag: Math.hypot(bx, by) / a, ex: Math.sqrt(fit.cov[1][1]) / a, ey: Math.sqrt(fit.cov[2][2]) / a, n: use.length };
+  }
+  function analyseField(stars, w, h) {
+    const rep = { n: stars.length, gridFwhm: [], gridEcc: [], diagnosis: [] };
+    if (stars.length < 15) {
+      rep.diagnosis.push("Too few stars measured - expose longer or pick a richer field.");
+      return rep;
+    }
+    for (let j = 0; j < 3; j++) {
+      rep.gridFwhm.push([]); rep.gridEcc.push([]);
+      for (let i = 0; i < 3; i++) {
+        const sel = stars.filter((s) => Math.min(2, Math.floor((s.x / w) * 3)) === i && Math.min(2, Math.floor((s.y / h) * 3)) === j);
+        rep.gridFwhm[j].push(sel.length >= 3 ? median(sel.map((s) => s.fwhm)) : NaN);
+        rep.gridEcc[j].push(sel.length >= 3 ? median(sel.map((s) => s.ecc)) : NaN);
+      }
+    }
+    const G = rep.gridFwhm, E = rep.gridEcc;
+    rep.centre = G[1][1];
+    rep.corners = { "top-left": G[0][0], "top-right": G[0][2], "bottom-left": G[2][0], "bottom-right": G[2][2] };
+    const cv = Object.values(rep.corners).filter(isFinite);
+    rep.tiltPct = cv.length >= 2 && isFinite(rep.centre) ? ((Math.max(...cv) - Math.min(...cv)) / rep.centre) * 100 : NaN;
+    let num = 0, den = 0, k = 0;
+    for (const s of stars) {
+      const dx = s.x - w / 2, dy = s.y - h / 2;
+      if (Math.hypot(dx / (w / 2), dy / (h / 2)) > 0.6 && s.ecc > 0.3) {
+        num += s.ecc * Math.cos(2 * (s.angle - Math.atan2(dy, dx))); den += s.ecc; k++;
+      }
+    }
+    rep.radial = k >= 5 ? num / den : NaN;
+    let re = 0, im = 0, we = 0;
+    for (const s of stars) { re += s.ecc * Math.cos(2 * s.angle); im += s.ecc * Math.sin(2 * s.angle); we += s.ecc; }
+    const coh = we ? Math.hypot(re, im) / we : 0;
+    const medE = median(stars.map((s) => s.ecc));
+    const worst = Object.entries(rep.corners).filter(([, v]) => isFinite(v)).sort((p, q) => q[1] - p[1])[0];
+    if (rep.tiltPct > 15) rep.diagnosis.push(`Tilt likely: corner FWHM differs by ${rep.tiltPct.toFixed(0)}% of centre (worst: ${worst[0]}).`);
+    if (rep.radial > 0.4) rep.diagnosis.push("Outer stars elongated radially - coma corrector probably too close to the sensor (add spacing), or collimation off.");
+    else if (rep.radial < -0.4) rep.diagnosis.push("Outer stars elongated tangentially - corrector probably too far from the sensor (reduce spacing).");
+    if (coh > 0.5 && medE > 0.4) rep.diagnosis.push("Stars elongated the same way across the frame - check guiding/tracking before blaming the optics.");
+    if (E[1][1] > 0.45) rep.diagnosis.push("Centre stars elongated - collimation (or guiding) is the first suspect.");
+    rep.coma = fitComa(stars, w, h);
+    rep.tiltPlane = fitTilt(stars, w, h);
+    if (rep.coma && rep.coma.usable && rep.coma.offsetFrac > 0.15)
+      rep.diagnosis.push(`Coma pattern is centred ${(rep.coma.offsetFrac * 100).toFixed(0)}% of the half-diagonal away from the frame centre - fine-tune collimation with the focused-field mode.`);
+    if (!rep.diagnosis.length) rep.diagnosis.push("No significant tilt, spacing or collimation signature - looks healthy.");
+    return rep;
+  }
+
+  // ------------------------------------------------------------------ secondary (daytime photo)
+  function analyseSecondary(img) {
+    const { w, h, data } = img;
+    const scale = Math.max(w, h) / 400;
+    const sm = blur(data, w, h, Math.max(1, 1.5 * scale));
+    const all = [];
+    const stp = Math.max(1, Math.floor(sm.length / 100000));
+    for (let i = 0; i < sm.length; i += stp) all.push(sm[i]);
+    const t0 = otsu(all), lo = percentileOf(all, 5);
+    const m0 = new Uint8Array(w * h);
+    for (let i = 0; i < m0.length; i++) m0[i] = sm[i] > lo + 0.5 * (t0 - lo) ? 1 : 0;
+    const outerMask = fillHoles(largest(m0, w, h), w, h);
+    if (count(outerMask) < 100) return { ok: false, message: "Couldn't find the lit secondary - light the tube evenly (white sheet or flat panel)." };
+    const ov = [];
+    for (let i = 0; i < outerMask.length; i++) if (outerMask[i]) ov.push(sm[i]);
+    const loT = otsu(ov), hiT = percentileOf(ov, 99);
+    const it = Math.max(2, Math.floor(3 * scale));
+    // Collect every threshold that gives a closed ring around a dark hole, then use
+    // the middle of that plateau - the first/last valid levels are noise-sensitive.
+    const outerArea = count(outerMask), valid = [];
+    for (let s = 0; s < 25; s++) {
+      const t = hiT + (loT - hiT) * (s / 24);
+      const m = new Uint8Array(w * h);
+      for (let i = 0; i < m.length; i++) m[i] = outerMask[i] && sm[i] > t ? 1 : 0;
+      const closed = largest(closing(m, w, h, it), w, h); // bridge spider-vane gaps first
+      if (count(closed) < 50) continue;
+      const filled = fillHoles(closed, w, h);
+      const hm = new Uint8Array(w * h);
+      for (let i = 0; i < hm.length; i++) hm[i] = filled[i] && !closed[i] ? 1 : 0;
+      const hole = largest(hm, w, h), fa = count(filled), ha = count(hole);
+      if (ha > 0.03 * fa && fa < 0.85 * outerArea && ha < 0.7 * fa)
+        valid.push({ filled, hole, c: maskCircle(filled, w, h), d: maskCircle(hole, w, h) });
+      else if (valid.length >= 2) break;
+    }
+    // Brightest threshold whose ring agrees with the next one down: high enough to stay
+    // inside the mirror rim, but past the noisy levels where the ring is ragged.
+    const same = (a, b) => Math.hypot(a.c.cx - b.c.cx, a.c.cy - b.c.cy) < 0.02 * a.c.r && Math.abs(a.c.r - b.c.r) < 0.03 * a.c.r &&
+      Math.hypot(a.d.cx - b.d.cx, a.d.cy - b.d.cy) < 0.03 * a.d.r;
+    let pick = valid[0] || null;
+    for (let i = 0; i + 1 < valid.length; i++) if (same(valid[i], valid[i + 1])) { pick = valid[i + 1]; break; }
+    const primary = pick && pick.filled, shadow = pick && fillHoles(pick.hole, w, h);
+    const outer = maskCircle(outerMask, w, h);
+    if (!primary) return { ok: false, message: "Couldn't find a closed primary-mirror reflection around the secondary shadow.", outer };
+    const p = maskCircle(primary, w, h), s = maskCircle(shadow, w, h);
+    const pv = [p.cx - outer.cx, p.cy - outer.cy], sv = [s.cx - p.cx, s.cy - p.cy];
+    return {
+      ok: true, message: "OK", outer, primary: p, shadow: s,
+      primaryVsOuterPct: (Math.hypot(...pv) / outer.r) * 100,
+      shadowVsPrimaryPct: (Math.hypot(...sv) / p.r) * 100,
+      pv, sv,
+    };
+  }
+
+  // ------------------------------------------------------------------ synthetic data (demo + tests)
+  function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+  function gauss(r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function synthDonut(o = {}) {
+    const w = o.w ?? 640, h = o.h ?? 480, R = o.R ?? 40, rf = o.rFrac ?? 0.4;
+    const cx = o.cx ?? w / 2, cy = o.cy ?? h / 2, off = o.offset ?? [0, 0];
+    const r = rng(o.seed ?? 1);
+    const pupil = new Float32Array(w * h);
+    const sx = cx + off[0], sy = cy + off[1];
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const inD = Math.hypot(x - cx, y - cy) <= R, inS = Math.hypot(x - sx, y - sy) <= R * rf;
+        const vane = Math.abs(x - sx) < 1 || Math.abs(y - sy) < 1;
+        pupil[y * w + x] = inD && !inS && !vane ? 1 : 0;
+      }
+    const b = blur(pupil, w, h, o.seeing ?? 1.5);
+    const amp = o.amp ?? 4000, bg = o.bg ?? 800, noise = o.noise ?? 15;
+    for (let i = 0; i < b.length; i++) b[i] = b[i] * amp + bg + noise * gauss(r);
+    return { w, h, data: b };
+  }
+  function synthField(o = {}) {
+    const w = o.w ?? 1280, h = o.h ?? 720, n = o.n ?? 300, fwhm = o.fwhm ?? 2.6, tilt = o.tilt ?? 0, radial = o.radial ?? 0;
+    const coma = o.coma ?? 0, cc = o.comaCentre ?? [0, 0], tiltY = o.tiltY ?? 0, RD = Math.hypot(w, h) / 2;
+    const r = rng(o.seed ?? 2), data = new Float32Array(w * h), s0 = fwhm / 2.3548;
+    for (let i = 0; i < data.length; i++) data[i] = 500 + 8 * gauss(r);
+    for (let k = 0; k < n; k++) {
+      const x = 15 + r() * (w - 30), y = 15 + r() * (h - 30), amp = 300 + r() * 7700;
+      const rn = Math.hypot((x - w / 2) / (w / 2), (y - h / 2) / (h / 2));
+      const s = s0 * (1 + (tilt * (x - w / 2)) / w + (tiltY * (y - h / 2)) / h), e = radial * rn * rn;
+      const phi = Math.atan2(y - h / 2, x - w / 2) + (e >= 0 ? 0 : Math.PI / 2);
+      const sa = s * (1 + Math.abs(e)), sb = s;
+      // covariance = rotated (sa, sb) ellipse + coma term k*s^2*d d^T around the coma centre
+      const cp = Math.cos(phi), sp = Math.sin(phi);
+      let cxx = sa * sa * cp * cp + sb * sb * sp * sp, cyy = sa * sa * sp * sp + sb * sb * cp * cp, cxy = (sa * sa - sb * sb) * cp * sp;
+      if (coma) {
+        const du = (x - w / 2) / RD - cc[0], dv = (y - h / 2) / RD - cc[1];
+        cxx += coma * s * s * du * du; cyy += coma * s * s * dv * dv; cxy += coma * s * s * du * dv;
+      }
+      const det = cxx * cyy - cxy * cxy, ia = cyy / det, ib = -cxy / det, ic = cxx / det;
+      for (let yy = Math.floor(y) - 12; yy <= Math.floor(y) + 12; yy++)
+        for (let xx = Math.floor(x) - 12; xx <= Math.floor(x) + 12; xx++) {
+          const dx = xx - x, dy = yy - y;
+          data[yy * w + xx] += amp * Math.exp(-0.5 * (ia * dx * dx + 2 * ib * dx * dy + ic * dy * dy));
+        }
+    }
+    return { w, h, data };
+  }
+
+  function synthFocuser(o = {}) {
+    const w = o.w ?? 480, h = o.h ?? 480, sec = o.sec ?? [0, 0], pri = o.pri ?? [0, 0];
+    const r = rng(o.seed ?? 5), R0 = 150, R1 = 100, R2 = 42;
+    const cx0 = w / 2, cy0 = h / 2, cx1 = cx0 + sec[0] * R0, cy1 = cy0 + sec[1] * R0;
+    const cx2 = cx1 + pri[0] * R1, cy2 = cy1 + pri[1] * R1;
+    const d = new Float32Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let v = 6;
+        const d0 = Math.hypot(x - cx0, y - cy0), d1 = Math.hypot(x - cx1, y - cy1), d2 = Math.hypot(x - cx2, y - cy2);
+        if (d0 < R0) v = 110;
+        if (d1 < R1 + 4) v = 40; // mirror cell rim
+        if (d1 < R1) v = 225;
+        if (d1 < R1 && (Math.abs(x - cx2) < 1.5 || Math.abs(y - cy2) < 1.5)) v = 60; // spider vanes
+        if (d2 < R2) v = 12;
+        d[y * w + x] = v + 3 * gauss(r);
+      }
+    return { w, h, data: blur(d, w, h, 1.2) };
+  }
+
+  // FITS header helpers (NINA keywords, with common alternatives)
+  function headerInfo(hdr = {}) {
+    const num = (...ks) => { for (const k of ks) { const v = hdr[k]; if (typeof v === "number" && isFinite(v)) return v; } return null; };
+    return {
+      alt: num("CENTALT", "OBJCTALT", "ALTITUDE", "TELALT"),
+      temp: num("FOCTEMP", "FOCUSTEM", "AMBTEMP", "TEMPERAT"),
+      rot: num("ROTATANG", "ROTATOR", "OBJCTROT", "POSANGLE"),
+      pier: typeof hdr.PIERSIDE === "string" ? hdr.PIERSIDE : null,
+      date: hdr["DATE-OBS"] || null,
+      exp: num("EXPOSURE", "EXPTIME"),
+    };
+  }
+  function rotateJ(J, deg) {
+    if (!deg) return J;
+    const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180);
+    return [J[0].map((x, i) => c * x - s * J[1][i]), J[0].map((x, i) => s * x + c * J[1][i])];
+  }
+  function spokenTurn(t) {
+    if (!t) return "no change";
+    const a = Math.abs(t), words = { 1: "a", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight" };
+    const names = { 16: "sixteenth", 8: "eighth", 4: "quarter", 2: "half" };
+    let txt = a.toFixed(2) + " of a";
+    for (const d of [1, 2, 4, 8, 16]) {
+      const n = Math.round(a * d);
+      if (Math.abs(a * d - n) < 1e-6) {
+        const whole = Math.floor(n / d), rem = n % d;
+        txt = [whole ? `${whole === 1 ? "one" : whole} full` : "", rem ? `${rem === 1 ? (d === 2 ? "a" : "one") : words[rem] || rem} ${names[d]}${rem > 1 ? "s" : ""}` : ""].filter(Boolean).join(" and ");
+        break;
+      }
+    }
+    return `${txt} turn ${t > 0 ? "clockwise" : "anticlockwise"}`;
+  }
+
+  return {
+    headerInfo, rotateJ, spokenTurn, fitComa, fitTilt, lstsq,
+    synthFocuser,
+    parseFITS, sampleStats, percentileOf, blur, bin, analyseDonut, verdict, prescribe, fmtTurn,
+    measureStars, analyseField, analyseSecondary, synthDonut, synthField, gauss, rng,
+  };
+})();
+if (typeof module !== "undefined") module.exports = Core;
+
+</script>
+<script>
+/* Collimation Assistant - UI */
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const BOLTS = ["A", "B", "C"];
+  const DEFAULTS = { average: 8, gain: 0.7, turn: 0.125, saturation: 65535, arrow: 8, scale: 1.16, depth: 3, poll: 1000,
+    voice: 1, beeps: 1, ninaHost: "localhost", ninaPort: 1888, donutExp: 2, fieldExp: 15, gainNina: "", camAngle: "", rotSign: 1, tiltScrews: 3 };
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("collim." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("collim." + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+  };
+
+  const S = {
+    settings: { ...DEFAULTS, ...store.get("settings", {}) },
+    cal: store.get("cal", null), // {J:[[..],[..]], turn, date}
+    dir: null, seen: new Map(), pollTimer: null, scanning: false,
+    demo: null,
+    hist: [], series: [], frames: 0,
+    last: null, // {img, res, name}
+    collector: null,
+    wiz: null,
+  };
+  window.App = S; // handy for debugging
+
+  // ------------------------------------------------------------------ helpers
+  function toast(msg, ms = 3500) {
+    const t = $("toast"); t.textContent = msg; t.style.display = "block";
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = "none"), ms);
+  }
+  function setStatus(text, kind) {
+    $("statusText").textContent = text;
+    $("statusDot").className = "dot" + (kind ? " " + kind : "");
+  }
+  const pct = (v) => (isFinite(v) ? (v * 100).toFixed(1) : "–");
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  // tabs
+  document.querySelectorAll("nav button").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
+      document.querySelectorAll("main section").forEach((s) => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+    }));
+
+  // night mode
+  if (store.get("night", false)) document.body.classList.add("night");
+  $("btnNight").onclick = () => { document.body.classList.toggle("night"); store.set("night", document.body.classList.contains("night")); };
+
+  // settings
+  const setMap = { setAverage: "average", setGain: "gain", setTurn: "turn", setSat: "saturation", setArrow: "arrow", setScale: "scale", setDepth: "depth", setPoll: "poll",
+    setVoice: "voice", setBeeps: "beeps", setNinaHost: "ninaHost", setNinaPort: "ninaPort", setDonutExp: "donutExp", setFieldExp: "fieldExp", setGainNina: "gainNina",
+    setCamAngle: "camAngle", setRotSign: "rotSign", setTiltScrews: "tiltScrews" };
+  const TEXT_SETTINGS = new Set(["ninaHost", "gainNina", "camAngle"]);
+  $("btnSettings").onclick = () => { for (const [id, k] of Object.entries(setMap)) $(id).value = S.settings[k]; $("dlgSettings").showModal(); };
+  $("btnSetCancel").onclick = () => $("dlgSettings").close();
+  $("btnSetSave").onclick = () => {
+    for (const [id, k] of Object.entries(setMap)) {
+      if (TEXT_SETTINGS.has(k)) { S.settings[k] = $(id).value.trim(); continue; }
+      const v = Number($(id).value);
+      if (isFinite(v) && (v > 0 || k === "rotSign" || k === "voice" || k === "beeps")) S.settings[k] = v;
+    }
+    store.set("settings", S.settings); $("dlgSettings").close();
+    if (S.dir) startPolling(); if (S.demo) startDemo(true);
+    renderCollimate();
+  };
+
+  // ------------------------------------------------------------------ image drawing
+  function stretchToCanvas(data, w, h, lo, hi) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d"), id = ctx.createImageData(w, h);
+    const k = 255 / Math.max(hi - lo, 1e-6);
+    for (let i = 0; i < w * h; i++) {
+      const v = Math.max(0, Math.min(255, (data[i] - lo) * k));
+      id.data[4 * i] = id.data[4 * i + 1] = id.data[4 * i + 2] = v; id.data[4 * i + 3] = 255;
+    }
+    ctx.putImageData(id, 0, 0); return c;
+  }
+  function percentileStretch(data, plo = 1, phi = 99.7) {
+    const step = Math.max(1, Math.floor(data.length / 50000)), s = [];
+    for (let i = 0; i < data.length; i += step) s.push(data[i]);
+    return [Core.percentileOf(s, plo), Core.percentileOf(s, phi)];
+  }
+  function drawCircle(ctx, x, y, r, col, lw = 2) { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); }
+  function drawArrow(ctx, x0, y0, x1, y1, col) {
+    const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0);
+    ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    if (L > 6) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 16 * Math.cos(a - 0.4), y1 - 16 * Math.sin(a - 0.4)); ctx.lineTo(x1 - 16 * Math.cos(a + 0.4), y1 - 16 * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill(); }
+  }
+  function canvasMessage(ctx, W, H, msg) {
+    ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(0, H / 2 - 50, W, 100);
+    ctx.fillStyle = "#ffb3b3"; ctx.font = "600 26px Segoe UI, sans-serif"; ctx.textAlign = "center";
+    wrapText(ctx, msg, W / 2, H / 2 - 6, W - 60, 32);
+  }
+  function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(" "); let line = "", lines = [];
+    for (const w of words) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+    lines.push(line);
+    lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
+  }
+
+  function drawDonut(res) {
+    const cv = $("donutCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    if (!res) return;
+    if (!res.crop) {
+      const t = res.thumb, [lo, hi] = percentileStretch(t.data);
+      const c = stretchToCanvas(t.data, t.w, t.h, lo, hi), s = Math.min(W / t.w, H / t.h);
+      ctx.drawImage(c, (W - t.w * s) / 2, (H - t.h * s) / 2, t.w * s, t.h * s);
+      canvasMessage(ctx, W, H, res.message);
+      return;
+    }
+    const cr = res.crop, [lo, hi] = percentileStretch(cr.data, 1, 99.8);
+    const c = stretchToCanvas(cr.data, cr.w, cr.h, lo, hi);
+    const s = Math.min(W / cr.w, H / cr.h), ox = (W - cr.w * s) / 2, oy = (H - cr.h * s) / 2;
+    ctx.imageSmoothingEnabled = s < 3; ctx.drawImage(c, ox, oy, cr.w * s, cr.h * s);
+    const X = (x) => ox + (x - cr.x0 + 0.5) * s, Y = (y) => oy + (y - cr.y0 + 0.5) * s;
+    if (res.outer) {
+      drawCircle(ctx, X(res.outer.cx), Y(res.outer.cy), res.outer.r * s, "#3fd5e6", 2);
+      ctx.strokeStyle = "#3fd5e6"; ctx.lineWidth = 1.5; const cx = X(res.outer.cx), cy = Y(res.outer.cy);
+      ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx, cy + 14); ctx.stroke();
+    }
+    if (!res.ok) { canvasMessage(ctx, W, H, res.message); return; }
+    drawCircle(ctx, X(res.inner.cx), Y(res.inner.cy), res.inner.r * s, "#ff9d3b", 2);
+    const g = S.settings.arrow;
+    drawArrow(ctx, X(res.outer.cx), Y(res.outer.cy), X(res.outer.cx + g * res.dx), Y(res.outer.cy + g * res.dy), "#ffe14a");
+    ctx.fillStyle = "#8d95a8"; ctx.font = "16px Segoe UI, sans-serif"; ctx.textAlign = "left";
+    ctx.fillText(`This frame: ${pct(res.offsetFrac)} %   ·   arrow ×${g}`, 12, H - 14);
+  }
+
+  function drawHistory() {
+    const cv = $("histCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const d = S.series.slice(-150);
+    const ymax = Math.max(8, ...d.map((p) => p.v * 100)) * 1.1;
+    const Y = (v) => H - 10 - (v / ymax) * (H - 20);
+    for (const [v, col] of [[2, "#3ecf8e"], [5, "#f0a43a"]]) { ctx.strokeStyle = col; ctx.setLineDash([6, 6]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI"; ctx.fillText(ymax.toFixed(0) + " %", 6, 18);
+    if (d.length < 2) return;
+    ctx.strokeStyle = "#6aa8ff"; ctx.lineWidth = 2.5; ctx.beginPath();
+    d.forEach((p, i) => { const x = (i / (d.length - 1)) * (W - 10) + 5; i ? ctx.lineTo(x, Y(p.v * 100)) : ctx.moveTo(x, Y(p.v * 100)); });
+    ctx.stroke();
+    ctx.fillStyle = "#ffe14a";
+    d.forEach((p, i) => { if (p.mark) { const x = (i / (d.length - 1)) * (W - 10) + 5; ctx.fillRect(x - 1, 0, 2, H); } });
+  }
+
+  // ------------------------------------------------------------------ frame pipeline
+  function analyse(img) { return Core.analyseDonut(img, { saturation: S.settings.saturation }); }
+
+  function handleFrame(img, name) {
+    frameArrived();
+    if (S.fieldLive) return fieldFrame(img, name);
+    const res = analyse(img);
+    S.last = { img, res, name };
+    S.frames++;
+    if (res.ok) {
+      S.hist.push([res.nx, res.ny]);
+      while (S.hist.length > S.settings.average) S.hist.shift();
+      const m = mean(S.hist);
+      S.series.push({ v: Math.hypot(m[0], m[1]) });
+    }
+    if (S.collector) feedCollector(res);
+    onDonut(res, img);
+    renderCollimate();
+    return res;
+  }
+  S.handleFrame = handleFrame; // used by the self-tests
+  const mean = (a) => [a.reduce((s, p) => s + p[0], 0) / a.length, a.reduce((s, p) => s + p[1], 0) / a.length];
+  const std = (a, m) => [Math.sqrt(a.reduce((s, p) => s + (p[0] - m[0]) ** 2, 0) / a.length), Math.sqrt(a.reduce((s, p) => s + (p[1] - m[1]) ** 2, 0) / a.length)];
+
+  function renderCollimate() {
+    const L = S.last, res = L?.res;
+    drawDonut(res); drawHistory();
+    const N = S.settings.average, n = S.hist.length;
+    const warns = [];
+    if (res?.ok) {
+      const [fx, fy] = res.fieldPos;
+      if (Math.hypot(fx - 0.5, fy - 0.5) > 0.1) {
+        const dx = (fx - 0.5) * L.img.w, dy = (fy - 0.5) * L.img.h;
+        warns.push(`Star is off-centre by ${Math.round(Math.hypot(dx, dy))} px (${dy < -20 ? "top" : dy > 20 ? "bottom" : ""}${Math.abs(dy) > 20 && Math.abs(dx) > 20 ? "-" : ""}${dx < -20 ? "left" : dx > 20 ? "right" : ""} of centre) – recentre it; off-axis donuts look lopsided.`);
+      }
+      if (res.saturated) warns.push("Star is saturated – shorten the exposure.");
+      if (res.outer.r > 160) warns.push("Donut is very large – defocus less for a sharper reading.");
+    }
+    $("warnings").textContent = warns.join(" ");
+    $("frameInfo").textContent = L ? `${L.name} · frame ${S.frames} · averaging ${n}/${N}` : "";
+    if (!n) {
+      $("bigNum").innerHTML = `–<small> %</small>`;
+      $("verdict").textContent = res && !res.ok ? res.message : "Waiting for frames…";
+      $("verdict").className = "verdict muted";
+      return;
+    }
+    const m = mean(S.hist), f = Math.hypot(m[0], m[1]), v = Core.verdict(f);
+    $("bigNum").innerHTML = `${pct(f)}<small> %</small>`;
+    $("bigNum").className = "bignum l" + v.level;
+    $("verdict").textContent = n < N ? `Settling… (${n}/${N} frames)` : v.text;
+    $("verdict").className = "verdict " + (n < N ? "muted" : "l" + v.level);
+    const adv = $("advice");
+    afterCollimate(f, n, N, null);
+    if (n < Math.min(N, 3)) { adv.innerHTML = "Collecting frames – hold still…"; return; }
+    if (f < 0.02) { adv.innerHTML = "<b>Collimation is excellent.</b> Run the <b>lock-screw check</b> below, then finish with the focused-field check."; announce("star", "Excellent. Leave it there."); return; }
+    if (!calReady()) { adv.innerHTML = "The shadow is off-centre (see the yellow arrow). Run <b>Calibrate bolts</b> once and I'll tell you exactly which bolt to turn and by how much."; return; }
+    const rj = rotatedJ(S.cal);
+    const p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
+    if (n >= N) announce("star", `Bolt ${p.single.name}, ${Core.spokenTurn(p.single.turns)}.`);
+    const combo = p.combo.filter((c) => c.turns).map((c) => `Bolt ${c.name}: ${Core.fmtTurn(c.turns)}`);
+    adv.innerHTML = (n < N ? `<span class="muted">Provisional – still averaging.</span><br>` : "") +
+      `<b>Turn bolt ${p.single.name} ${Core.fmtTurn(p.single.turns)}</b>` +
+      (combo.length > 1 ? `<div class="muted" style="font-size:17px;margin-top:6px">Or, more precisely: ${combo.join(" · ")}</div>` : "") +
+      `<div class="muted" style="font-size:16px;margin-top:6px">Recentre the star if it moves, then press "I've adjusted".</div>` +
+      (rj.note ? `<div class="muted" style="font-size:15px;margin-top:4px">${rj.note}</div>` : "");
+  }
+  $("btnAdjusted").onclick = () => { S.hist = []; S.loggedCycle = false; if (S.series.length) S.series[S.series.length - 1].mark = true; renderCollimate(); };
+
+  // single-file analysis
+  async function readFits(file) { return Core.parseFITS(await file.arrayBuffer()); }
+  $("fileDonut").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { handleFrame(await readFits(f), f.name); } catch (err) { toast("Couldn't read " + f.name + ": " + err.message); }
+    e.target.value = "";
+  };
+
+  // ------------------------------------------------------------------ NINA folder watching
+  const FITS_RE = /\.(fits?|fts)$/i;
+  async function scanDir(dir, path, depth, out, re = FITS_RE) {
+    for await (const [name, h] of dir.entries()) {
+      const p = path + "/" + name;
+      if (h.kind === "file") { if (re.test(name)) out.push([p, h]); }
+      else if (depth < S.settings.depth) await scanDir(h, p, depth + 1, out, re);
+    }
+  }
+  async function connect(handle) {
+    stopDemo();
+    S.dir = handle; S.seen = new Map(); S.hist = []; S.series = []; S.frames = 0; S.last = null;
+    setStatus("Scanning " + handle.name + "…", "");
+    const found = []; const t0 = performance.now();
+    await scanDir(handle, "", 0, found);
+    for (const [p] of found) S.seen.set(p, -1);
+    const dt = performance.now() - t0;
+    setStatus(`Watching ${handle.name} · ${found.length} existing files ignored`, "live");
+    if (dt > 1500) toast(`Scanning this folder takes ${(dt / 1000).toFixed(1)} s – pick a more specific folder (e.g. tonight's) for a snappier live view.`, 8000);
+    $("btnReconnect").style.display = "none";
+    startPolling();
+  }
+  function startPolling() {
+    clearInterval(S.pollTimer);
+    S.pollTimer = setInterval(poll, S.settings.poll);
+  }
+  async function poll() {
+    if (S.scanning || !S.dir) return;
+    S.scanning = true;
+    try {
+      const found = [];
+      await scanDir(S.dir, "", 0, found);
+      const fresh = [];
+      for (const [p, h] of found) {
+        const st = S.seen.get(p);
+        if (st === -1 || st >= 4) continue;
+        try { const f = await h.getFile(); fresh.push({ p, f }); } catch { /* vanished */ }
+      }
+      fresh.sort((a, b) => a.f.lastModified - b.f.lastModified);
+      // live view only needs the newest frames; calibration wants every frame
+      const todo = S.collector ? fresh : fresh.slice(-2);
+      for (const { p } of fresh) if (!todo.find((t) => t.p === p)) S.seen.set(p, -1);
+      for (const { p, f } of todo) {
+        if (Date.now() - f.lastModified < 250) continue; // still being written
+        try {
+          const img = Core.parseFITS(await f.arrayBuffer());
+          S.seen.set(p, -1);
+          handleFrame(img, f.name);
+          setStatus(`Watching ${S.dir.name} · last: ${f.name}`, "live");
+          await tick();
+        } catch (err) {
+          const k = (S.seen.get(p) || 0) + 1; S.seen.set(p, k);
+          if (k >= 4) toast("Skipped " + f.name + ": " + err.message);
+        }
+      }
+    } catch (err) {
+      setStatus("Lost access to folder – click Connect again", "");
+      clearInterval(S.pollTimer); S.dir = null;
+    } finally { S.scanning = false; }
+  }
+
+  // remember the folder between sessions (IndexedDB holds the handle)
+  const idb = {
+    open() { return new Promise((res, rej) => { const r = indexedDB.open("collimator", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+    async get(k) { const db = await this.open(); return new Promise((res) => { const r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); },
+    async set(k, v) { const db = await this.open(); return new Promise((res) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = res; }); },
+  };
+  $("btnConnect").onclick = async () => {
+    if (!window.showDirectoryPicker) { toast("This browser can't watch folders – open the file in Microsoft Edge or Google Chrome.", 7000); return; }
+    try {
+      const h = await window.showDirectoryPicker({ id: "nina", mode: "read" });
+      try { await idb.set("dir", h); } catch { /* not critical */ }
+      await connect(h);
+    } catch (err) { if (err.name !== "AbortError") toast("Couldn't open folder: " + err.message); }
+  };
+  (async () => {
+    try {
+      const h = await idb.get("dir");
+      if (h) {
+        const b = $("btnReconnect"); b.textContent = "Reconnect: " + h.name; b.style.display = "";
+        b.onclick = async () => { if ((await h.requestPermission({ mode: "read" })) === "granted") connect(h); };
+      }
+    } catch { /* first run */ }
+  })();
+
+  // ------------------------------------------------------------------ demo mode (simulated scope)
+  function startDemo(restart) {
+    if (!restart) {
+      clearInterval(S.pollTimer); S.dir = null;
+      const rot = Math.random() * 2 * Math.PI, flip = Math.random() < 0.5 ? -1 : 1;
+      const ang = [90, 210, 330].map((a) => flip * (a * Math.PI / 180) + rot);
+      S.demo = { off: [0.07, -0.045], J: [ang.map((a) => 0.16 * Math.cos(a)), ang.map((a) => 0.16 * Math.sin(a))], n: 0 };
+      S.hist = []; S.series = []; S.frames = 0;
+      document.body.classList.add("demo");
+      $("btnDemo").textContent = "Stop demo";
+      renderDemoBolts();
+    }
+    clearInterval(S.demo.timer);
+    S.demo.timer = setInterval(() => {
+      const R = 40, d = S.demo, seeing = 0.012;
+      const off = [(d.off[0] + seeing * Core.gauss(Math.random)) * R, (d.off[1] + seeing * Core.gauss(Math.random)) * R];
+      const img = Core.synthDonut({ w: 480, h: 360, R, offset: off, seed: ++d.n, seeing: 1.3 + Math.random() * 0.8, cx: 240 + Core.gauss(Math.random), cy: 180 + Core.gauss(Math.random) });
+      handleFrame(img, `demo_${String(d.n).padStart(4, "0")}.fits`);
+    }, 700);
+    setStatus("Demo mode – simulated Quattro", "demo");
+  }
+  function stopDemo() {
+    if (!S.demo) return;
+    clearInterval(S.demo.timer); S.demo = null;
+    document.body.classList.remove("demo"); $("btnDemo").textContent = "Demo mode";
+    S.hist = []; S.series = []; S.frames = 0; S.last = null; renderCollimate();
+    setStatus("Not connected", "");
+  }
+  function demoTurn(bolt, turns) {
+    if (!S.demo) return;
+    S.demo.off = [S.demo.off[0] + S.demo.J[0][bolt] * turns, S.demo.off[1] + S.demo.J[1][bolt] * turns];
+  }
+  function renderDemoBolts() {
+    $("demoBolts").innerHTML = BOLTS.map((b, i) => `<div><b>Bolt ${b}</b><br>
+      <button data-b="${i}" data-t="-0.0625">↺ 1/16</button><button data-b="${i}" data-t="0.0625">↻ 1/16</button></div>`).join("");
+    $("demoBolts").querySelectorAll("button").forEach((btn) => btn.onclick = () => demoTurn(+btn.dataset.b, +btn.dataset.t));
+  }
+  $("btnDemo").onclick = () => (S.demo ? stopDemo() : startDemo());
+
+  // ------------------------------------------------------------------ calibration
+  const calReady = () => !!(S.cal && S.cal.J && S.cal.J.flat().every(isFinite));
+  function renderCalTable() {
+    if (!calReady()) { $("calTable").innerHTML = "None yet – bolt instructions are unavailable until you calibrate."; return; }
+    const J = S.cal.J;
+    $("calTable").innerHTML = `<table><tr><th>Bolt</th><th>Shadow moves per ¼ turn clockwise</th><th>Direction</th></tr>` +
+      BOLTS.map((b, i) => {
+        const mx = J[0][i] * 0.25, my = J[1][i] * 0.25, ang = (Math.atan2(my, mx) * 180) / Math.PI;
+        return `<tr><td>${b}</td><td>${(Math.hypot(mx, my) * 100).toFixed(1)} % of radius</td><td><span style="display:inline-block;font-size:26px;color:var(--yellow);transform:rotate(${ang}deg)">➜</span></td></tr>`;
+      }).join("") + `</table><div class="muted" style="margin-top:6px">Calibrated ${new Date(S.cal.date).toLocaleString()} with a ${Core.fmtTurn(S.cal.turn).replace(" clockwise", "")} test.</div>`;
+  }
+  function feedCollector(res) {
+    const c = S.collector; c.tries++;
+    if (res.ok) c.vals.push([res.nx, res.ny]);
+    $("calProgress").style.width = (100 * c.vals.length) / c.need + "%";
+    $("calProgressText").textContent = `Measuring: ${c.vals.length}/${c.need} good frames` + (res.ok ? "" : ` · last frame: ${res.message}`);
+    if (c.onProgress) c.onProgress(c.vals.length / c.need, `Measuring: ${c.vals.length}/${c.need} good frames` + (res.ok ? "" : ` · last frame: ${res.message}`));
+    if (c.vals.length >= c.need || c.tries >= c.need * 4) {
+      S.collector = null;
+      if (c.vals.length < Math.max(2, c.need / 2)) c.reject(new Error("Too few good frames – check the star is centred, defocused and not saturated."));
+      else { const m = mean(c.vals), sd = std(c.vals, m); c.resolve({ m, sd, se: sd.map((x) => x / Math.sqrt(c.vals.length)) }); }
+    }
+  }
+  const measure = (onProgress) => new Promise((resolve, reject) => {
+    if (!S.dir && !S.demo) { reject(new Error("Connect your NINA folder (or start Demo mode) first.")); return; }
+    S.collector = { need: S.settings.average, vals: [], tries: 0, resolve, reject, onProgress };
+  });
+
+  function wizSteps(turn) {
+    const t = Core.fmtTurn(turn).replace(" clockwise", "");
+    const steps = [{ kind: "base", label: "Measure starting position", text: "Centre a defocused star and keep NINA looping. Click <b>Measure</b>." }];
+    BOLTS.forEach((b, i) => {
+      steps.push({ kind: "turn", bolt: i, label: `Bolt ${b}: turn and measure`, text: `Turn <b>bolt ${b}</b> by <b>${t} CLOCKWISE</b> (viewed from behind). Recentre the star if it moved, then click <b>Measure</b>.` });
+      steps.push({ kind: "undo", bolt: i, label: `Bolt ${b}: turn back`, text: `Now turn <b>bolt ${b}</b> back <b>${t} ANTICLOCKWISE</b>, recentre the star, then click <b>Measure</b>.` });
+    });
+    return steps;
+  }
+  function renderWizard() {
+    const W = S.wiz;
+    $("btnCalStart").style.display = W ? "none" : "";
+    $("btnCalAction").style.display = W ? "" : "none";
+    $("btnCalCancel").style.display = W ? "" : "none";
+    if (!W) { $("calSteps").innerHTML = ""; return; }
+    $("calSteps").innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
+    $("calInstruction").innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
+    $("btnCalAction").disabled = W.busy;
+    $("btnCalAction").textContent = W.busy ? "Measuring…" : "Measure";
+  }
+  $("btnCalStart").onclick = () => {
+    if (!S.dir && !S.demo) { toast("Connect your NINA folder (or start Demo mode) first."); return; }
+    const turn = S.settings.turn;
+    S.wiz = { steps: wizSteps(turn), i: 0, turn, J: [[NaN, NaN, NaN], [NaN, NaN, NaN]], base: null, busy: false };
+    renderWizard();
+  };
+  $("btnCalCancel").onclick = () => { S.wiz = null; S.collector = null; $("calProgress").style.width = "0"; $("calProgressText").textContent = ""; $("calInstruction").textContent = "Calibration cancelled."; renderWizard(); };
+  $("btnCalAction").onclick = async () => {
+    const W = S.wiz; if (!W || W.busy) return;
+    const step = W.steps[W.i];
+    if (S.demo && step.kind === "turn") demoTurn(step.bolt, W.turn);
+    if (S.demo && step.kind === "undo") demoTurn(step.bolt, -W.turn);
+    W.busy = true; W.note = ""; renderWizard();
+    try {
+      const { m, sd } = await measure();
+      if (step.kind === "base" || step.kind === "undo") W.base = { m, sd };
+      if (step.kind === "turn") {
+        const dx = m[0] - W.base.m[0], dy = m[1] - W.base.m[1];
+        W.J[0][step.bolt] = dx / W.turn; W.J[1][step.bolt] = dy / W.turn;
+        const noise = 2 * Math.max(...sd, ...W.base.sd);
+        if (Math.hypot(dx, dy) < noise) W.note = "That movement was close to the seeing noise. Consider a bigger test turn (Settings) or averaging more frames.";
+      }
+      W.i++;
+      if (W.i >= W.steps.length) {
+        S.cal = { J: W.J, turn: W.turn, date: Date.now(), rot: currentRotation() };
+        logHistory({ type: "cal", what: "Primary bolts (star)" });
+        store.set("cal", S.cal); S.wiz = null;
+        $("calProgress").style.width = "0"; $("calProgressText").textContent = "";
+        $("calInstruction").innerHTML = "<b>Calibration saved.</b> Go to the <b>Collimate</b> tab for bolt-by-bolt instructions.";
+        renderCalTable();
+      }
+    } catch (err) { W.note = err.message; }
+    if (S.wiz) S.wiz.busy = false;
+    renderWizard(); renderCollimate();
+  };
+  $("btnCalClear").onclick = () => { if (confirm("Clear the saved calibration?")) { S.cal = null; store.set("cal", null); renderCalTable(); renderCollimate(); } };
+  $("btnCalExport").onclick = () => {
+    if (!calReady()) { toast("Nothing to export yet."); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(S.cal, null, 2)], { type: "application/json" }));
+    a.download = "collimation-calibration.json"; a.click();
+  };
+  $("fileCal").onchange = async (e) => {
+    try { const c = JSON.parse(await e.target.files[0].text()); if (!c.J || c.J.length !== 2) throw new Error("not a calibration file"); S.cal = c; store.set("cal", c); renderCalTable(); renderCollimate(); toast("Calibration imported."); }
+    catch (err) { toast("Import failed: " + err.message); }
+    e.target.value = "";
+  };
+
+  // ------------------------------------------------------------------ field check
+  async function runField(img, name) {
+    $("fieldSummary").textContent = "Analysing " + name + "…"; await tick(); await new Promise((r) => setTimeout(r, 30));
+    const t0 = performance.now();
+    const stars = Core.measureStars(img, { saturation: S.settings.saturation });
+    const rep = Core.analyseField(stars, img.w, img.h);
+    drawField(img, stars, rep);
+    onFieldReport(rep, img, name);
+    const sc = S.settings.scale, fmt = (v) => (isFinite(v) ? `${v.toFixed(2)} px<br><span class="muted">${(v * sc).toFixed(2)}″</span>` : "–");
+    $("fieldSummary").innerHTML = `<b>${name}</b><br>${rep.n} stars measured in ${((performance.now() - t0) / 1000).toFixed(1)} s` +
+      (isFinite(rep.centre) ? `<br>Centre FWHM <b>${rep.centre.toFixed(2)} px = ${(rep.centre * sc).toFixed(2)}″</b> · corner spread <b>${rep.tiltPct.toFixed(0)} %</b>` +
+        (isFinite(rep.radial) ? ` · radial score <b>${rep.radial.toFixed(2)}</b>` : "") : "");
+    $("fieldGrid").innerHTML = rep.gridFwhm.length ? rep.gridFwhm.flatMap((row, j) => row.map((v, i) => `<div><b>${isFinite(v) ? v.toFixed(2) : "–"}</b><span class="muted">px · e ${isFinite(rep.gridEcc[j][i]) ? rep.gridEcc[j][i].toFixed(2) : "–"}</span></div>`)).join("") : "";
+    $("fieldDiag").innerHTML = rep.diagnosis.map((d) => `<li>${d}</li>`).join("");
+  }
+  function drawField(img, stars, rep) {
+    const cv = $("fieldCanvas"), b = Math.max(1, Math.ceil(img.w / 1200));
+    const t = b > 1 ? Core.bin(img.data, img.w, img.h, b) : img;
+    cv.width = t.w; cv.height = t.h;
+    const ctx = cv.getContext("2d"), [lo, hi] = percentileStretch(t.data, 5, 99.5);
+    ctx.drawImage(stretchToCanvas(t.data, t.w, t.h, lo, lo + (hi - lo) * 0.6), 0, 0);
+    ctx.strokeStyle = "rgba(106,168,255,.4)"; ctx.lineWidth = 1;
+    for (const f of [1 / 3, 2 / 3]) { ctx.beginPath(); ctx.moveTo(f * t.w, 0); ctx.lineTo(f * t.w, t.h); ctx.moveTo(0, f * t.h); ctx.lineTo(t.w, f * t.h); ctx.stroke(); }
+    const L = 0.05 * t.w; ctx.strokeStyle = "#ff9d3b"; ctx.lineWidth = 2;
+    for (const s of stars) {
+      const x = s.x / b, y = s.y / b, dx = Math.cos(s.angle) * s.ecc * L / 2, dy = Math.sin(s.angle) * s.ecc * L / 2;
+      ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
+    }
+    // frame centre + coma centre
+    const cx = t.w / 2, cy = t.h / 2;
+    ctx.strokeStyle = "#3fd5e6"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - 18, cy); ctx.lineTo(cx + 18, cy); ctx.moveTo(cx, cy - 18); ctx.lineTo(cx, cy + 18); ctx.stroke();
+    const c = rep && rep.coma;
+    if (c && c.usable) {
+      const px = c.cxPix / b, py = c.cyPix / b;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(px, py, 0.03 * t.w, 0, 2 * Math.PI); ctx.stroke();
+      ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  async function fieldFromFile(f) { try { await runField(await readFits(f), f.name); } catch (err) { toast("Couldn't read " + f.name + ": " + err.message); } }
+  $("fileField").onchange = (e) => { if (e.target.files[0]) fieldFromFile(e.target.files[0]); e.target.value = ""; };
+  $("btnFieldLatest").onclick = () => { if (!S.last) toast("No frame received yet."); else runField(S.last.img, S.last.name); };
+
+  // ------------------------------------------------------------------ daytime focuser view
+  const SEC = ["1", "2", "3"];
+  const D = (S.day = {
+    hist: [], last: null, ref: store.get("dayRef", null),
+    cal: { sec: store.get("calSec", null), pri: store.get("calPriDay", null) },
+    stream: null, video: null, grabTimer: null, dir: null, seen: new Map(), pollTimer: null, scanning: false,
+    collector: null, wiz: null, busy: false, sim: null,
+  });
+  const IMG_RE = /\.(jpe?g|png|bmp|fits?|fts)$/i;
+  const MAXPX = 800;
+  const calOk = (c) => !!(c && c.J && c.J.flat().every(isFinite));
+  const sub = (a, b) => (b ? [a[0] - b[0], a[1] - b[1]] : a);
+
+  // --- turn any drawable (video, bitmap, canvas) into a grey Float32 image + a display canvas
+  function grab(src, w0, h0) {
+    const s = Math.min(1, MAXPX / Math.max(w0, h0)), w = Math.round(w0 * s), h = Math.round(h0 * s);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d"); ctx.drawImage(src, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) g[i] = 0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2];
+    return { img: { w, h, data: g }, canvas: c };
+  }
+  function grayToCanvas(img) {
+    const [lo, hi] = percentileStretch(img.data, 0.5, 99.8);
+    return stretchToCanvas(img.data, img.w, img.h, lo, hi);
+  }
+  async function decodeFile(file) {
+    if (/\.(fits?|fts)$/i.test(file.name)) {
+      let im = Core.parseFITS(await file.arrayBuffer());
+      const b = Math.max(1, Math.ceil(Math.max(im.w, im.h) / MAXPX));
+      if (b > 1) im = Core.bin(im.data, im.w, im.h, b);
+      const c = grayToCanvas(im);
+      return grab(c, c.width, c.height);
+    }
+    const bmp = await createImageBitmap(file);
+    return grab(bmp, bmp.width, bmp.height);
+  }
+
+  // --- per-frame pipeline
+  function dayVectors(r) {
+    return { sec: [r.pv[0] / r.outer.r, r.pv[1] / r.outer.r], pri: [r.sv[0] / r.primary.r, r.sv[1] / r.primary.r] };
+  }
+  function handleDayFrame({ img, canvas }, name) {
+    const r = Core.analyseSecondary(img);
+    D.last = { r, name, canvas };
+    if (r.ok) {
+      const v = dayVectors(r);
+      D.hist.push(v);
+      while (D.hist.length > S.settings.average) D.hist.shift();
+      if (D.collector) feedDayCollector(v, null);
+    } else if (D.collector) feedDayCollector(null, r.message);
+    drawDay(); renderDay();
+    return r;
+  }
+  async function dayFromFile(file) {
+    try { D.hist = []; handleDayFrame(await decodeFile(file), file.name); }
+    catch (err) { toast("Couldn't read " + file.name + ": " + err.message); }
+  }
+  $("fileSec").onchange = (e) => { if (e.target.files[0]) dayFromFile(e.target.files[0]); e.target.value = ""; };
+
+  // --- drawing
+  function dashedCircle(ctx, x, y, r, col, lw) { ctx.setLineDash([lw * 4, lw * 3]); drawCircle(ctx, x, y, r, col, lw); ctx.setLineDash([]); }
+  function drawDay() {
+    const L = D.last; if (!L) return;
+    const cv = $("secCanvas"), r = L.r, src = L.canvas;
+    // zoom in on the secondary when it's small in the frame
+    let x0 = 0, y0 = 0, cw = src.width, ch = src.height;
+    if (r.outer && r.outer.r * 2.8 < Math.min(cw, ch)) {
+      const half = r.outer.r * 1.4;
+      x0 = Math.max(0, r.outer.cx - half); y0 = Math.max(0, r.outer.cy - half);
+      cw = Math.min(src.width - x0, 2 * half); ch = Math.min(src.height - y0, 2 * half);
+    }
+    const k = Math.max(1, 700 / Math.max(cw, ch));
+    cv.width = Math.round(cw * k); cv.height = Math.round(ch * k);
+    const ctx = cv.getContext("2d");
+    ctx.drawImage(src, x0, y0, cw, ch, 0, 0, cv.width, cv.height);
+    ctx.save(); ctx.scale(k, k); ctx.translate(-x0, -y0);
+    const lw = Math.max(1.5, 2.5 / k * (cv.width / 500));
+    if (r.outer) drawCircle(ctx, r.outer.cx, r.outer.cy, r.outer.r, "#3fd5e6", lw);
+    if (r.primary) drawCircle(ctx, r.primary.cx, r.primary.cy, r.primary.r, "#7CFC00", lw);
+    if (r.shadow) drawCircle(ctx, r.shadow.cx, r.shadow.cy, r.shadow.r, "#ff9d3b", lw);
+    if (r.ok && D.ref) { // where the circles should sit according to the reference
+      const px = r.outer.cx + D.ref.sec[0] * r.outer.r, py = r.outer.cy + D.ref.sec[1] * r.outer.r;
+      dashedCircle(ctx, px, py, r.primary.r, "#7CFC00", lw * 0.7);
+      dashedCircle(ctx, px + D.ref.pri[0] * r.primary.r, py + D.ref.pri[1] * r.primary.r, r.shadow.r, "#ff9d3b", lw * 0.7);
+    }
+    ctx.restore();
+    if (!r.ok) canvasMessage(ctx, cv.width, cv.height, r.message);
+  }
+  // --- readouts + instructions
+  function moveList(rx, names, word) {
+    // secondary: loosen first, then tighten
+    const moves = rx.combo.filter((c) => c.turns).sort((a, b) => a.turns - b.turns);
+    return moves.map((c) => `${c.turns < 0 ? "Loosen" : "Tighten"} ${word} <b>${names[c.bolt]}</b> by ${Core.fmtTurn(Math.abs(c.turns)).replace(" clockwise", "")}`);
+  }
+  function renderDay() {
+    const n = D.hist.length, N = S.settings.average;
+    $("dayInfo").innerHTML = (D.last ? `${D.last.name} · averaging ${n}/${N}` : "No frames yet.") +
+      (D.ref ? `<br>Reference saved ${new Date(D.ref.date).toLocaleString()}` : "<br><span class='warn'>No reference saved – the primary reading includes the Quattro's built-in offset.</span>");
+    if (!n) {
+      for (const k of ["Sec", "Pri"]) { $(`day${k}Num`).innerHTML = "–<small> %</small>"; $(`day${k}Verdict`).textContent = D.last && !D.last.r.ok ? D.last.r.message : ""; }
+      $("dayPriAdvice").innerHTML = D.ref ? "" : "Once a star test confirms collimation is excellent, press <b>Save as known-good reference</b>. From then on this panel can check the primary in daylight.";
+      return;
+    }
+    const mSec = sub(mean(D.hist.map((v) => v.sec)), D.ref?.sec), mPri = sub(mean(D.hist.map((v) => v.pri)), D.ref?.pri);
+    const fs = Math.hypot(...mSec), fp = Math.hypot(...mPri), vs = Core.verdict(fs), vp = Core.verdict(fp);
+    dayAfter(fs, D.ref ? fp : null, n, N);
+    const settling = n < N ? ` (settling ${n}/${N})` : "";
+    $("daySecNum").innerHTML = `${pct(fs)}<small> %</small>`; $("daySecNum").className = "bignum l" + vs.level; $("daySecNum").style.fontSize = "56px";
+    $("daySecVerdict").textContent = vs.text + settling; $("daySecVerdict").className = "verdict l" + vs.level;
+    $("dayPriNum").innerHTML = `${pct(fp)}<small> %</small>`; $("dayPriNum").className = "bignum l" + (D.ref ? vp.level : 1); $("dayPriNum").style.fontSize = "56px";
+    $("dayPriVerdict").textContent = D.ref ? vp.text + settling : "Shown without a reference – not a verdict";
+    $("dayPriVerdict").className = "verdict " + (D.ref ? "l" + vp.level : "muted");
+
+    // secondary advice
+    if (fs < 0.02) $("daySecAdvice").innerHTML = "<b>Secondary is well aligned.</b> Leave it alone.";
+    else if (!calOk(D.cal.sec)) $("daySecAdvice").innerHTML = "The primary reflection is off-centre in the secondary. Run <b>Calibrate secondary screws</b> below for screw-by-screw instructions.";
+    else {
+      const rx = Core.prescribe(D.cal.sec.J, mSec, { gain: S.settings.gain, names: SEC, maxTurn: 0.25 });
+      const ml = moveList(rx, SEC, "screw");
+      if (n >= N && ml.length) announce("day", ml.map((t) => t.replace(/<[^>]+>/g, "")).join(". Then ") + ".");
+      $("daySecAdvice").innerHTML = ml.length ? ml.map((t, i) => `${i + 1}. ${t}`).join("<br>") +
+        `<div class="muted" style="font-size:15px;margin-top:6px">Small moves. If a screw won't tighten, loosen the others a touch first. Then press "Restart average".</div>` : "Within one step of perfect – leave it.";
+    }
+    // primary advice
+    if (!D.ref) $("dayPriAdvice").innerHTML = "Save a known-good reference after a star test to judge the primary in daylight. Until then, set the secondary here and finish the primary on a star (or an artificial star).";
+    else if (fp < 0.02) $("dayPriAdvice").innerHTML = "<b>Primary matches the reference.</b>";
+    else if (!calOk(D.cal.pri)) $("dayPriAdvice").innerHTML = "The primary has drifted from the reference. Run <b>Calibrate primary bolts (daytime)</b> below for bolt instructions.";
+    else {
+      const rx = Core.prescribe(D.cal.pri.J, mPri, { gain: S.settings.gain, names: BOLTS });
+      const combo = rx.combo.filter((c) => c.turns).map((c) => `Bolt ${c.name}: ${Core.fmtTurn(c.turns)}`);
+      $("dayPriAdvice").innerHTML = `<b>Turn bolt ${rx.single.name} ${Core.fmtTurn(rx.single.turns)}</b>` +
+        (combo.length > 1 ? `<div class="muted" style="font-size:16px;margin-top:6px">Or: ${combo.join(" · ")}</div>` : "");
+    }
+  }
+  $("btnDayReset").onclick = () => { D.hist = []; D.logged = false; renderDay(); };
+  $("btnDayRef").onclick = () => {
+    if (D.hist.length < 3) { toast("Need a few good frames first."); return; }
+    if (!confirm("Save the current view as the known-good reference?\n\nOnly do this right after a star test says collimation is excellent.")) return;
+    D.ref = { sec: mean(D.hist.map((v) => v.sec)), pri: mean(D.hist.map((v) => v.pri)), date: Date.now() };
+    store.set("dayRef", D.ref); D.hist = []; renderDay(); drawDay(); toast("Reference saved.");
+  };
+  $("btnDayRefClear").onclick = () => { if (confirm("Clear the reference?")) { D.ref = null; store.set("dayRef", null); renderDay(); drawDay(); } };
+
+  // --- sources: live camera, folder of images, simulated (demo)
+  function stopDaySources() {
+    clearInterval(D.grabTimer); D.grabTimer = null;
+    clearInterval(D.pollTimer); D.pollTimer = null; D.dir = null;
+    if (D.stream) { D.stream.getTracks().forEach((t) => t.stop()); D.stream = null; }
+    D.sim = null; D.hist = [];
+    $("btnDayCam").textContent = "Start camera";
+  }
+  async function listCameras() {
+    const sel = $("daySource"), cur = sel.value;
+    let cams = [];
+    try { cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); } catch { /* no media API */ }
+    sel.innerHTML = `<option value="">Default camera</option>` + cams.map((c, i) => `<option value="${c.deviceId}">${c.label || "Camera " + (i + 1)}</option>`).join("") +
+      `<option value="__sim">Simulated focuser view (demo)</option>`;
+    if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  }
+  document.querySelector('nav button[data-tab="secondary"]').addEventListener("click", listCameras);
+  $("btnDayCam").onclick = async () => {
+    if (D.grabTimer) { stopDaySources(); return; }
+    stopDaySources();
+    const id = $("daySource").value;
+    if (id === "__sim") { startDaySim(); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { toast("This browser can't access cameras – use Edge or Chrome."); return; }
+    try {
+      D.stream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : true });
+      const v = (D.video = document.createElement("video")); v.muted = true; v.playsInline = true; v.srcObject = D.stream; await v.play();
+      D.grabTimer = setInterval(() => { if (v.videoWidth) handleDayFrame(grab(v, v.videoWidth, v.videoHeight), "live camera"); }, 700);
+      $("btnDayCam").textContent = "Stop camera";
+      listCameras(); // labels appear once permission is granted
+    } catch (err) {
+      toast("Camera unavailable: " + err.message + ". If your guide camera doesn't appear, save frames from its own software and use 'Watch an image folder'.", 9000);
+    }
+  };
+  $("btnDayFolder").onclick = async () => {
+    if (!window.showDirectoryPicker) { toast("Folder watching needs Edge or Chrome."); return; }
+    try {
+      const h = await window.showDirectoryPicker({ id: "dayfolder", mode: "read" });
+      stopDaySources(); D.dir = h; D.seen = new Map(); D.hist = [];
+      const found = []; await scanDir(h, "", 0, found, IMG_RE);
+      found.forEach(([p]) => D.seen.set(p, -1));
+      D.pollTimer = setInterval(dayPoll, S.settings.poll);
+      toast(`Watching ${h.name} for new images (${found.length} existing ignored).`);
+    } catch (err) { if (err.name !== "AbortError") toast(err.message); }
+  };
+  async function dayPoll() {
+    if (D.scanning || !D.dir) return;
+    D.scanning = true;
+    try {
+      const found = []; await scanDir(D.dir, "", 0, found, IMG_RE);
+      const fresh = [];
+      for (const [p, h] of found) { const st = D.seen.get(p); if (st === -1 || st >= 4) continue; try { fresh.push({ p, f: await h.getFile() }); } catch { /* gone */ } }
+      fresh.sort((a, b) => a.f.lastModified - b.f.lastModified);
+      const todo = D.collector ? fresh : fresh.slice(-1);
+      for (const { p } of fresh) if (!todo.find((t) => t.p === p)) D.seen.set(p, -1);
+      for (const { p, f } of todo) {
+        if (Date.now() - f.lastModified < 250) continue;
+        try { handleDayFrame(await decodeFile(f), f.name); D.seen.set(p, -1); await tick(); }
+        catch { D.seen.set(p, (D.seen.get(p) || 0) + 1); }
+      }
+    } catch { toast("Lost access to the image folder."); stopDaySources(); }
+    finally { D.scanning = false; }
+  }
+  function startDaySim() {
+    const rot = Math.random() * 2 * Math.PI, mk = (g, rr) => { const a = [90, 210, 330].map((x) => (x * Math.PI) / 180 + rr); return [a.map((x) => g * Math.cos(x)), a.map((x) => g * Math.sin(x))]; };
+    D.sim = { sec: [0.06, -0.04], pri: [0.12, 0.03], Js: mk(0.25, rot), Jp: mk(0.3, rot + 1), n: 0 };
+    D.grabTimer = setInterval(() => {
+      const s = D.sim; if (!s) return;
+      const j = () => 0.004 * Core.gauss(Math.random);
+      const im = Core.synthFocuser({ sec: [s.sec[0] + j(), s.sec[1] + j()], pri: [s.pri[0] + j(), s.pri[1] + j()], seed: ++s.n });
+      handleDayFrame({ img: im, canvas: grayToCanvas(im) }, `simulated #${s.n}`);
+    }, 600);
+    $("btnDayCam").textContent = "Stop camera";
+  }
+  function simTurn(kind, idx, turns) {
+    const s = D.sim; if (!s) return;
+    const J = kind === "sec" ? s.Js : s.Jp, v = kind === "sec" ? s.sec : s.pri;
+    v[0] += J[0][idx] * turns; v[1] += J[1][idx] * turns;
+    // tilting the secondary also moves where the primary appears to sit
+    if (kind === "sec") { s.pri[0] -= 0.5 * J[0][idx] * turns; s.pri[1] -= 0.5 * J[1][idx] * turns; }
+  }
+
+  // --- daytime calibration wizard (secondary screws or primary bolts)
+  function feedDayCollector(v, msg) {
+    const c = D.collector; c.tries++;
+    if (v) c.vals.push(v[c.key]);
+    $("dayCalProgress").style.width = (100 * c.vals.length) / c.need + "%";
+    $("dayCalProgressText").textContent = `Measuring: ${c.vals.length}/${c.need} good frames` + (msg ? ` · last frame: ${msg}` : "");
+    if (c.vals.length >= c.need || c.tries >= c.need * 4) {
+      D.collector = null;
+      if (c.vals.length < Math.max(2, c.need / 2)) c.reject(new Error("Too few good frames – check lighting and that the circles are being found."));
+      else { const m = mean(c.vals); c.resolve({ m, sd: std(c.vals, m) }); }
+    }
+  }
+  const dayMeasure = (key) => new Promise((resolve, reject) => {
+    if (!D.grabTimer && !D.pollTimer) { reject(new Error("Start the camera (or folder watch) first.")); return; }
+    D.collector = { key, need: Math.max(4, Math.round(S.settings.average / 2)), vals: [], tries: 0, resolve, reject };
+  });
+  function startDayWizard(kind) {
+    if (!D.grabTimer && !D.pollTimer) { toast("Start the camera (or folder watch) first."); return; }
+    const sec = kind === "sec", names = sec ? SEC : BOLTS;
+    const turn = sec ? S.settings.turn / 2 : S.settings.turn, t = Core.fmtTurn(turn).replace(" clockwise", "");
+    const steps = [{ kind: "base", label: "Measure starting position", text: "Hold everything still and click <b>Measure</b>." }];
+    names.forEach((nm, i) => {
+      if (sec) {
+        steps.push({ kind: "move", idx: i, sign: -1, label: `Screw ${nm}: loosen and measure`, text: `<b>Loosen</b> secondary screw <b>${nm}</b> by <b>${t}</b> (anticlockwise). Don't touch the centre bolt. Then click <b>Measure</b>.` });
+        steps.push({ kind: "undo", idx: i, sign: 1, label: `Screw ${nm}: tighten back`, text: `<b>Tighten</b> screw <b>${nm}</b> back by <b>${t}</b>, then click <b>Measure</b>.` });
+      } else {
+        steps.push({ kind: "move", idx: i, sign: 1, label: `Bolt ${nm}: turn and measure`, text: `Turn primary <b>bolt ${nm}</b> by <b>${t} CLOCKWISE</b> (viewed from behind), then click <b>Measure</b>.` });
+        steps.push({ kind: "undo", idx: i, sign: -1, label: `Bolt ${nm}: turn back`, text: `Turn <b>bolt ${nm}</b> back <b>${t} ANTICLOCKWISE</b>, then click <b>Measure</b>.` });
+      }
+    });
+    D.wiz = { kind, key: sec ? "sec" : "pri", steps, i: 0, turn, J: [[NaN, NaN, NaN], [NaN, NaN, NaN]], base: null, busy: false, note: "" };
+    renderDayWizard();
+  }
+  function renderDayWizard() {
+    const W = D.wiz;
+    $("btnDayCalAction").style.display = W ? "" : "none";
+    $("btnDayCalCancel").style.display = W ? "" : "none";
+    $("btnDayCalSec").disabled = $("btnDayCalPri").disabled = !!W;
+    $("dayCalStatus").innerHTML = `Secondary screws: ${calOk(D.cal.sec) ? "<span class='l3'>calibrated</span> " + new Date(D.cal.sec.date).toLocaleDateString() : "not calibrated"}<br>` +
+      `Primary bolts (daytime): ${calOk(D.cal.pri) ? "<span class='l3'>calibrated</span> " + new Date(D.cal.pri.date).toLocaleDateString() : "not calibrated"}`;
+    if (!W) { $("dayCalSteps").innerHTML = ""; return; }
+    $("dayCalSteps").innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
+    $("dayCalInstruction").innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
+    $("btnDayCalAction").disabled = W.busy; $("btnDayCalAction").textContent = W.busy ? "Measuring…" : "Measure";
+  }
+  $("btnDayCalSec").onclick = () => startDayWizard("sec");
+  $("btnDayCalPri").onclick = () => startDayWizard("pri");
+  $("btnDayCalCancel").onclick = () => { D.wiz = null; D.collector = null; $("dayCalProgress").style.width = "0"; $("dayCalProgressText").textContent = ""; $("dayCalInstruction").textContent = "Calibration cancelled."; renderDayWizard(); };
+  $("btnDayCalAction").onclick = async () => {
+    const W = D.wiz; if (!W || W.busy) return;
+    const step = W.steps[W.i];
+    if (D.sim && step.kind !== "base") simTurn(W.key, step.idx, step.sign * W.turn);
+    W.busy = true; W.note = ""; renderDayWizard();
+    try {
+      const { m, sd } = await dayMeasure(W.key);
+      if (step.kind !== "move") W.base = { m, sd };
+      else {
+        const t = step.sign * W.turn, dx = m[0] - W.base.m[0], dy = m[1] - W.base.m[1];
+        W.J[0][step.idx] = dx / t; W.J[1][step.idx] = dy / t;
+        if (Math.hypot(dx, dy) < 2 * Math.max(...sd, ...W.base.sd) + 0.003) W.note = "That barely moved anything. Try a bigger test turn in Settings, or check the screw actually turned.";
+      }
+      W.i++;
+      if (W.i >= W.steps.length) {
+        D.cal[W.key] = { J: W.J, turn: W.turn, date: Date.now() };
+        store.set(W.key === "sec" ? "calSec" : "calPriDay", D.cal[W.key]);
+        D.wiz = null; D.hist = [];
+        $("dayCalProgress").style.width = "0"; $("dayCalProgressText").textContent = "";
+        $("dayCalInstruction").innerHTML = `<b>${W.key === "sec" ? "Secondary" : "Primary"} calibration saved.</b> The panels above now give ${W.key === "sec" ? "screw" : "bolt"}-by-${W.key === "sec" ? "screw" : "bolt"} instructions.`;
+      }
+    } catch (err) { W.note = err.message; }
+    if (D.wiz) D.wiz.busy = false;
+    renderDayWizard(); renderDay();
+  };
+  window.Day = { D, simTurn };
+
+  // ================================================================== EXTRAS
+  const X = (S.x = {
+    audio: { on: false, ctx: null, level: null, levelTag: "", levelT: 0, last: {}, lastT: {}, timer: null },
+    nina: { mode: null, running: false, waiter: null },
+    drift: store.get("drift", []),
+    history: store.get("history", []),
+    fieldBusy: false, coma: [], tilt: [], comaLogged: false,
+    comaCal: store.get("calComa", null), tiltCal: store.get("calTilt", null),
+    fieldCollector: null, wiz: {},
+  });
+  const tabActive = (name) => $("tab-" + name).classList.contains("active");
+
+  // ------------------------------------------------------------------ generic step wizard
+  function makeWizard(hostId) {
+    const host = $(hostId);
+    host.innerHTML = `<ul class="steps" style="margin-top:10px"></ul><div class="stepcard" style="display:none"></div>
+      <div class="progress" style="display:none"><div></div></div><div class="muted wz-pt" style="margin-top:6px"></div>
+      <div class="row" style="display:none"><button class="primary big wz-act">Measure</button><button class="wz-cancel">Cancel</button></div>`;
+    const q = (sel) => host.querySelector(sel);
+    const el = { steps: q(".steps"), card: q(".stepcard"), prog: q(".progress"), bar: q(".progress>div"), pt: q(".wz-pt"), row: q(".row"), act: q(".wz-act"), cancel: q(".wz-cancel") };
+    const W = {
+      active: false, steps: [], i: 0, busy: false, note: "", ctx: {}, onDone: null, onCancel: null,
+      start(steps, onDone, onCancel) { Object.assign(W, { active: true, steps, i: 0, busy: false, note: "", ctx: {}, onDone, onCancel }); render(); },
+      progress(frac, text) { el.bar.style.width = 100 * frac + "%"; el.pt.textContent = text || ""; },
+    };
+    function render() {
+      const on = W.active;
+      el.row.style.display = el.prog.style.display = on ? "" : "none";
+      if (!on) { el.steps.innerHTML = ""; el.pt.textContent = ""; return; }
+      el.card.style.display = "";
+      el.steps.innerHTML = W.steps.map((s, i) => `<li class="${i < W.i ? "done" : i === W.i ? "cur" : ""}">${i < W.i ? "✓" : i === W.i ? "▶" : "•"} ${s.label}</li>`).join("");
+      el.card.innerHTML = W.steps[W.i].text + (W.note ? `<div class="warn" style="font-size:17px;margin-top:8px">${W.note}</div>` : "");
+      el.act.disabled = W.busy;
+      el.act.textContent = W.busy ? "Measuring…" : W.steps[W.i].button || "Measure";
+    }
+    el.act.onclick = async () => {
+      if (!W.active || W.busy) return;
+      const st = W.steps[W.i];
+      W.busy = true; W.note = ""; render();
+      try {
+        await st.run(W.ctx, W);
+        W.i++;
+        if (W.i >= W.steps.length) {
+          W.active = false; W.busy = false; W.progress(0, "");
+          const html = W.onDone ? W.onDone(W.ctx) : "Done.";
+          render(); el.card.style.display = ""; el.card.innerHTML = html;
+          return;
+        }
+      } catch (err) { W.note = err.message; }
+      W.busy = false; render();
+    };
+    el.cancel.onclick = () => { W.active = false; W.busy = false; S.collector = null; X.fieldCollector = null; W.progress(0, ""); el.card.style.display = "none"; if (W.onCancel) W.onCancel(); render(); };
+    return W;
+  }
+
+  // standard "turn each screw, measure, turn back" calibration
+  function screwSteps(names, noun, turn, measureFn, extra = "") {
+    const t = Core.fmtTurn(turn).replace(" clockwise", "");
+    const steps = [{ label: "Measure starting position", text: `Hold still and click <b>Measure</b>. ${extra}`, run: async (c, W) => { c.base = await measureFn(W); c.J = [names.map(() => NaN), names.map(() => NaN)]; } }];
+    names.forEach((nm, i) => {
+      steps.push({
+        label: `${noun} ${nm}: turn and measure`, text: `Turn <b>${noun.toLowerCase()} ${nm}</b> by <b>${t} CLOCKWISE</b>, then click <b>Measure</b>.`,
+        run: async (c, W) => {
+          const r = await measureFn(W), dx = r.m[0] - c.base.m[0], dy = r.m[1] - c.base.m[1];
+          c.J[0][i] = dx / turn; c.J[1][i] = dy / turn;
+          if (Math.hypot(dx, dy) < 2 * Math.max(...r.sd, ...c.base.sd)) W.note = "That movement was close to the noise - consider a bigger test turn (Settings) or steadier conditions.";
+        },
+      });
+      steps.push({ label: `${noun} ${nm}: turn back`, text: `Turn <b>${noun.toLowerCase()} ${nm}</b> back <b>${t} ANTICLOCKWISE</b>, then click <b>Measure</b>.`, run: async (c, W) => { c.base = await measureFn(W); } });
+    });
+    return steps;
+  }
+
+  // ------------------------------------------------------------------ camera rotation
+  function currentRotation() {
+    const h = S.last?.img?.hdr, r = h ? Core.headerInfo(h).rot : null;
+    if (r != null) return r;
+    const m = parseFloat(S.settings.camAngle);
+    return isFinite(m) ? m : null;
+  }
+  function rotatedJ(cal) {
+    const cur = currentRotation();
+    if (cal.rot == null || cur == null) return { J: cal.J, note: "" };
+    let d = ((cur - cal.rot) * (S.settings.rotSign || 1)) % 360;
+    if (d > 180) d -= 360; if (d < -180) d += 360;
+    if (Math.abs(d) < 0.5) return { J: cal.J, note: "" };
+    return { J: Core.rotateJ(cal.J, d), note: `Calibration rotated ${d.toFixed(0)}° to match the camera's current angle.` };
+  }
+
+  // ------------------------------------------------------------------ audio
+  function audioCtx() { if (!X.audio.ctx) X.audio.ctx = new (window.AudioContext || window.webkitAudioContext)(); return X.audio.ctx; }
+  function speak(text) {
+    if (!X.audio.on || !S.settings.voice || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = speechSynthesis.getVoices().find((x) => /en[-_]GB/i.test(x.lang));
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  }
+  function announce(key, text) {
+    const a = X.audio, now = Date.now(), since = now - (a.lastT[key] || 0);
+    // repeat the same instruction every 30 s; a changed instruction waits 12 s so seeing jitter doesn't make it chatter
+    if (a.last[key] === text ? since < 30000 : since < 12000 && !a.fresh) return;
+    a.fresh = false;
+    a.last[key] = text; a.lastT[key] = now;
+    speak(text);
+  }
+  function setLevel(tag, f) { Object.assign(X.audio, { level: f, levelTag: tag, levelT: Date.now() }); }
+  function beep(freq, dur) {
+    try {
+      const ctx = audioCtx(), o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = freq; o.type = "sine";
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur + 0.02);
+    } catch { /* audio unavailable */ }
+  }
+  function beepLoop() {
+    clearTimeout(X.audio.timer);
+    const a = X.audio;
+    if (!a.on) return;
+    let next = 1000;
+    if (S.settings.beeps && a.level != null && Date.now() - a.levelT < 10000) {
+      const scale = a.levelTag === "coma" || a.levelTag === "tilt" ? 0.25 : 0.1;
+      const r = Math.min(a.level / scale, 1);
+      if (a.level < scale * 0.2) { beep(1320, 0.08); setTimeout(() => beep(1760, 0.1), 130); next = 1600; }
+      else { beep(440 + (1 - r) * 700, 0.06); next = 180 + r * 1300; }
+    }
+    a.timer = setTimeout(beepLoop, next);
+  }
+  $("btnAudio").onclick = () => {
+    X.audio.on = !X.audio.on;
+    $("btnAudio").textContent = "Audio: " + (X.audio.on ? "on" : "off");
+    $("btnAudio").classList.toggle("primary", X.audio.on);
+    if (X.audio.on) { audioCtx().resume(); X.audio.last = {}; speak("Audio on. I'll read out each adjustment."); beepLoop(); }
+    else if (window.speechSynthesis) speechSynthesis.cancel();
+  };
+
+  // ------------------------------------------------------------------ history log
+  function logHistory(e) {
+    const h = S.last?.img?.hdr ? Core.headerInfo(S.last.img.hdr) : {};
+    X.history.push({ t: Date.now(), alt: h.alt ?? null, temp: h.temp ?? null, ...e });
+    if (X.history.length > 3000) X.history.splice(0, X.history.length - 3000);
+    store.set("history", X.history);
+    if (tabActive("history")) renderHistory();
+  }
+  const fmtPct = (v) => (v == null || !isFinite(v) ? "" : (v * 100).toFixed(1) + " %");
+  function histRow(e) {
+    const val = { collimate: fmtPct(e.offset), coma: fmtPct(e.offset), lock: fmtPct(e.change), field: e.fwhm ? e.fwhm.toFixed(2) + " px" : "", day: fmtPct(e.sec), cal: "" }[e.type] ?? "";
+    const label = { collimate: "Star collimation", coma: "Focused-field", lock: "Lock-screw check", field: "Field check", day: "Daytime check", cal: "Calibration" }[e.type] || e.type;
+    const det = [];
+    if (e.type === "field") { if (e.tilt != null) det.push(`tilt ${fmtPct(e.tilt)}`); if (e.coma != null) det.push(`coma centre ${fmtPct(e.coma)}`); if (e.name) det.push(e.name); }
+    if (e.type === "day" && e.pri != null) det.push(`primary vs ref ${fmtPct(e.pri)}`);
+    if (e.type === "lock") det.push(e.before != null ? `before ${fmtPct(e.before)} → after ${fmtPct(e.after)}` : "");
+    if (e.type === "cal") det.push(e.what);
+    if (e.alt != null) det.push(`alt ${e.alt.toFixed(0)}°`);
+    if (e.temp != null) det.push(`${e.temp.toFixed(1)} °C`);
+    return `<tr><td>${new Date(e.t).toLocaleString()}</td><td>${label}</td><td><b>${val}</b></td><td class="muted">${det.filter(Boolean).join(" · ")}</td></tr>`;
+  }
+  function renderHistory() {
+    const f = $("histFilter").value, rows = X.history.filter((e) => !f || e.type === f).slice().reverse();
+    $("histTable").innerHTML = rows.length ? `<table><tr><th>When</th><th>What</th><th>Result</th><th>Details</th></tr>${rows.slice(0, 400).map(histRow).join("")}</table>` : `<div class="muted">Nothing logged yet. Settled readings, checks and calibrations are recorded automatically.</div>`;
+    const cv = $("histLogCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const pts = X.history.filter((e) => ["collimate", "coma", "lock", "day"].includes(e.type));
+    if (pts.length < 1) { ctx.fillStyle = "#8d95a8"; ctx.font = "18px Segoe UI"; ctx.fillText("No readings yet", 20, 40); return; }
+    const t0 = Math.min(...pts.map((e) => e.t)), t1 = Math.max(...pts.map((e) => e.t), t0 + 3600e3);
+    const val = (e) => (e.type === "lock" ? e.after : e.type === "day" ? e.sec : e.offset) * 100;
+    const ymax = Math.max(6, ...pts.map(val).filter(isFinite)) * 1.1;
+    const X_ = (t) => 50 + ((t - t0) / (t1 - t0)) * (W - 70), Y_ = (v) => H - 30 - (v / ymax) * (H - 50);
+    for (const [v, col] of [[2, "#3ecf8e"], [5, "#f0a43a"]]) { ctx.strokeStyle = col; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(50, Y_(v)); ctx.lineTo(W - 20, Y_(v)); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI";
+    ctx.fillText(ymax.toFixed(0) + " %", 6, 20); ctx.fillText("0", 30, H - 30);
+    ctx.fillText(new Date(t0).toLocaleDateString(), 50, H - 8); ctx.textAlign = "right"; ctx.fillText(new Date(t1).toLocaleDateString(), W - 20, H - 8); ctx.textAlign = "left";
+    const colors = { collimate: "#6aa8ff", coma: "#ffffff", lock: "#ff9d3b", day: "#3fd5e6" };
+    for (const e of pts) { const v = val(e); if (!isFinite(v)) continue; ctx.fillStyle = colors[e.type]; ctx.beginPath(); ctx.arc(X_(e.t), Y_(v), 5, 0, 2 * Math.PI); ctx.fill(); }
+    let lx = 60; ctx.font = "14px Segoe UI";
+    for (const [k, lab] of [["collimate", "star"], ["coma", "focused field"], ["lock", "after locking"], ["day", "daytime secondary"]]) { ctx.fillStyle = colors[k]; ctx.fillRect(lx, 10, 12, 12); ctx.fillStyle = "#8d95a8"; ctx.fillText(lab, lx + 18, 21); lx += ctx.measureText(lab).width + 50; }
+  }
+  function download(name, text, type) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  }
+  $("histFilter").onchange = renderHistory;
+  document.querySelector('nav button[data-tab="history"]').addEventListener("click", renderHistory);
+  $("btnHistJson").onclick = () => download("collimation-history.json", JSON.stringify(X.history, null, 1), "application/json");
+  $("btnHistCsv").onclick = () => {
+    const cols = ["t", "type", "offset", "change", "before", "after", "sec", "pri", "fwhm", "tilt", "coma", "alt", "temp", "what", "name"];
+    const lines = [["time", ...cols.slice(1)].join(",")].concat(X.history.map((e) => [new Date(e.t).toISOString(), ...cols.slice(1).map((c) => (e[c] == null ? "" : String(e[c]).replace(/,/g, ";")))].join(",")));
+    download("collimation-history.csv", lines.join("\n"), "text/csv");
+  };
+  $("fileHist").onchange = async (e) => {
+    try {
+      const arr = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(arr)) throw new Error("not a history file");
+      const key = (x) => x.t + x.type, have = new Set(X.history.map(key));
+      X.history = X.history.concat(arr.filter((x) => x.t && x.type && !have.has(key(x)))).sort((a, b) => a.t - b.t);
+      store.set("history", X.history); renderHistory(); toast(`Imported ${arr.length} entries.`);
+    } catch (err) { toast("Import failed: " + err.message); }
+    e.target.value = "";
+  };
+  $("btnHistClear").onclick = () => { if (confirm("Delete all history entries?")) { X.history = []; store.set("history", []); renderHistory(); } };
+
+  // ------------------------------------------------------------------ star collimation hooks: drift + logging
+  function onDonut(res, img) {
+    if (!res.ok || !img.hdr) return;
+    const h = Core.headerInfo(img.hdr);
+    if (h.alt == null && h.temp == null) return;
+    X.drift.push({ t: Date.now(), alt: h.alt, temp: h.temp, nx: res.nx, ny: res.ny, pier: h.pier });
+    if (X.drift.length > 4000) X.drift.splice(0, X.drift.length - 4000);
+    if (X.drift.length % 10 === 0) store.set("drift", X.drift);
+    clearTimeout(X.driftT); X.driftT = setTimeout(renderDrift, 500);
+  }
+  function afterCollimate(f, n, N) {
+    if (n === 1) X.audio.fresh = true; // new averaging cycle: allow an immediate announcement
+    setLevel("collimate", f);
+    if (n >= N && !S.loggedCycle) { S.loggedCycle = true; logHistory({ type: "collimate", offset: f }); }
+  }
+  function dayAfter(fs, fp, n, N) {
+    setLevel("day", fs);
+    if (n >= N && !S.day.logged) { S.day.logged = true; logHistory({ type: "day", sec: fs, pri: fp }); }
+  }
+  function linfit(xs, ys) {
+    const n = xs.length; if (n < 3) return null;
+    const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+    let sxx = 0, sxy = 0; for (let i = 0; i < n; i++) { sxx += (xs[i] - mx) ** 2; sxy += (xs[i] - mx) * (ys[i] - my); }
+    return sxx > 0 ? { slope: sxy / sxx, icpt: my - (sxy / sxx) * mx } : null;
+  }
+  function renderDrift() {
+    store.set("drift", X.drift);
+    const cv = $("driftCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const d = X.drift, out = [];
+    const panel = (key, x0, label, unit, minRange, per) => {
+      const pts = d.filter((p) => p[key] != null), pw = W / 2 - 20;
+      ctx.fillStyle = "#8d95a8"; ctx.font = "14px Segoe UI"; ctx.fillText(label, x0 + 6, 18);
+      if (pts.length < 3) { ctx.fillText("not enough data yet", x0 + 6, 40); return; }
+      const xs = pts.map((p) => p[key]), lo = Math.min(...xs), hi = Math.max(...xs), span = Math.max(hi - lo, 1e-6);
+      const ys = pts.flatMap((p) => [p.nx, p.ny]).map((v) => v * 100), ym = Math.max(5, ...ys.map(Math.abs)) * 1.1;
+      const X_ = (v) => x0 + 30 + ((v - lo) / span) * (pw - 40), Y_ = (v) => H / 2 + 10 - (v / ym) * (H / 2 - 30);
+      ctx.strokeStyle = "#2a3044"; ctx.beginPath(); ctx.moveTo(x0 + 30, Y_(0)); ctx.lineTo(x0 + pw, Y_(0)); ctx.stroke();
+      ctx.fillText(`${lo.toFixed(0)}${unit}`, x0 + 26, H - 6); ctx.textAlign = "right"; ctx.fillText(`${hi.toFixed(0)}${unit}`, x0 + pw, H - 6); ctx.textAlign = "left";
+      for (const p of pts) { ctx.fillStyle = "#3fd5e6"; ctx.fillRect(X_(p[key]) - 2, Y_(p.nx * 100) - 2, 4, 4); ctx.fillStyle = "#ff9d3b"; ctx.fillRect(X_(p[key]) - 2, Y_(p.ny * 100) - 2, 4, 4); }
+      if (hi - lo < minRange) { ctx.fillStyle = "#8d95a8"; ctx.fillText(`need ≥ ${minRange}${unit} range for a trend`, x0 + 6, 38); return; }
+      const fx = linfit(xs, pts.map((p) => p.nx)), fy = linfit(xs, pts.map((p) => p.ny));
+      if (!fx || !fy) return;
+      for (const [f, col] of [[fx, "#3fd5e6"], [fy, "#ff9d3b"]]) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X_(lo), Y_((f.icpt + f.slope * lo) * 100)); ctx.lineTo(X_(hi), Y_((f.icpt + f.slope * hi) * 100)); ctx.stroke(); }
+      out.push({ key, shift: Math.hypot(fx.slope, fy.slope) * per });
+    };
+    panel("alt", 0, "Shadow offset vs altitude (cyan x, orange y)", "°", 10, 30);
+    panel("temp", W / 2, "vs temperature", "°C", 2, 5);
+    const msgs = [];
+    for (const o of out) {
+      if (o.key === "alt") msgs.push(o.shift > 0.03 ? `<span class="warn">Collimation shifts about ${(o.shift * 100).toFixed(1)} % per 30° of altitude.</span> The primary is probably moving in its cell: check the mirror clips and lateral supports, and collimate near your usual imaging altitude.` : `Stable with altitude (${(o.shift * 100).toFixed(1)} % per 30°).`);
+      if (o.key === "temp") msgs.push(o.shift > 0.02 ? `<span class="warn">Collimation changes about ${(o.shift * 100).toFixed(1)} % per 5 °C.</span> Let the scope cool fully, fan on, before collimating.` : `Stable with temperature (${(o.shift * 100).toFixed(1)} % per 5 °C).`);
+    }
+    $("driftSummary").innerHTML = (msgs.length ? msgs.join("<br>") : "Collecting data. Collimate at a few different altitudes to see whether the primary shifts.") + `<br><span class="muted">${d.length} frames logged.</span>`;
+  }
+  $("btnDriftClear").onclick = () => { if (confirm("Clear drift data?")) { X.drift = []; store.set("drift", []); renderDrift(); } };
+
+  // ------------------------------------------------------------------ lock-screw check
+  $("btnLockStart").onclick = () => {
+    if (!S.dir && !S.demo) { toast("Connect your NINA folder (or start Demo mode) first."); return; }
+    const W = X.wiz.lock;
+    const m = () => measure((f, t) => W.progress(f, t));
+    W.start([
+      { label: "Measure before locking", text: "Leave the locking screws loose for now and click <b>Measure</b>.", run: async (c) => { c.before = await m(); } },
+      { label: "Tighten locks and measure", text: "Now <b>gently tighten the locking screws</b>, a little at a time and evenly. Recentre the star if needed, then click <b>Measure</b>.", run: async (c) => { c.after = await m(); } },
+    ], (c) => {
+      const b = c.before.m, a = c.after.m, ch = Math.hypot(a[0] - b[0], a[1] - b[1]), fa = Math.hypot(...a), fb = Math.hypot(...b);
+      logHistory({ type: "lock", change: ch, before: fb, after: fa });
+      S.hist = []; S.loggedCycle = false;
+      const noise = 2.5 * Math.hypot(Math.max(...c.before.se), Math.max(...c.after.se));
+      if (ch < Math.max(0.008, noise)) return `<b class="l3">Locks didn't move anything</b> (change ${fmtPct(ch)}). You're done.`;
+      return `<b class="l1">Tightening the locks shifted collimation by ${fmtPct(ch)}</b> (now ${fmtPct(fa)}).` +
+        (fa >= 0.02 ? " Back the locks off slightly, apply the suggested correction, and try locking again a bit more gently. Tightening them unevenly is the usual cause." : " Still within the excellent range, so you can leave it.");
+    });
+  };
+
+  // ------------------------------------------------------------------ focused field: live coma + tilt
+  function fieldFrame(img, name) {
+    if (X.fieldBusy) return null;
+    X.fieldBusy = true;
+    runField(img, name).finally(() => { X.fieldBusy = false; });
+    return null;
+  }
+  $("btnFieldLive").onclick = () => {
+    S.fieldLive = !S.fieldLive;
+    $("btnFieldLive").textContent = S.fieldLive ? "Live: ON – click to stop" : "Live: analyse every new frame";
+    $("btnFieldLive").classList.toggle("primary", !S.fieldLive);
+    $("btnFieldLive").style.background = S.fieldLive ? "#1d7a52" : "";
+    X.coma = []; X.tilt = []; X.comaLogged = false;
+    toast(S.fieldLive ? "Live focused-field mode: new frames now go to the Field check tab (not the donut view)." : "Live focused-field mode off: frames go to the Collimate tab again.", 6000);
+    updateNinaLabel();
+  };
+  const fieldN = () => Math.max(3, Math.round(S.settings.average / 2));
+  function onFieldReport(rep, img, name) {
+    const c = rep.coma, t = rep.tiltPlane, live = S.fieldLive;
+    if (c && c.usable) { X.coma.push([c.px, c.py]); while (X.coma.length > fieldN()) X.coma.shift(); }
+    if (t) { X.tilt.push([t.tx, t.ty]); while (X.tilt.length > fieldN()) X.tilt.shift(); }
+    if (X.fieldCollector) feedFieldCollector(rep);
+    if (!live) logHistory({ type: "field", fwhm: rep.centre, tilt: t ? t.mag : null, coma: c && c.usable ? c.offsetFrac : null, name });
+    renderComa(rep); renderTilt();
+  }
+  function renderComa(rep) {
+    const c = rep?.coma, n = X.coma.length;
+    renderCalStatus();
+    if (!n) {
+      $("comaNum").innerHTML = "–<small> %</small>"; $("comaNum").className = "bignum";
+      $("comaVerdict").textContent = c && !c.usable ? "No measurable coma pattern in this frame" : "";
+      $("comaVerdict").className = "verdict muted";
+      if (c && !c.usable) $("comaAdvice").innerHTML = "Stars show no consistent coma pattern. Either collimation and spacing are already very good, or there are too few stars. Try a longer exposure or a richer field.";
+      return;
+    }
+    const m = mean(X.coma), f = Math.hypot(...m), N = fieldN();
+    const v = f < 0.05 ? { text: "Excellent", level: 3 } : f < 0.1 ? { text: "Good", level: 2 } : f < 0.2 ? { text: "Small tweak", level: 1 } : { text: "Needs adjustment", level: 0 };
+    $("comaNum").innerHTML = `${(f * 100).toFixed(1)}<small> % of half-diagonal</small>`; $("comaNum").className = "bignum l" + v.level;
+    $("comaVerdict").textContent = v.text + (n < N ? ` (settling ${n}/${N})` : ""); $("comaVerdict").className = "verdict l" + v.level;
+    setLevel("coma", f);
+    if (n >= N && !X.comaLogged) { X.comaLogged = true; logHistory({ type: "coma", offset: f }); }
+    const dir = `${m[1] < -0.03 ? "above" : m[1] > 0.03 ? "below" : ""} ${m[0] < -0.03 ? "left of" : m[0] > 0.03 ? "right of" : ""}`.trim() || "at";
+    if (f < 0.05) { $("comaAdvice").innerHTML = "<b>Coma is centred.</b> Collimation is as good as this method can tell. Run the lock-screw check."; if (n >= N) announce("coma", "Coma is centred. Excellent."); return; }
+    if (!X.comaCal || !X.comaCal.J.flat().every(isFinite)) { $("comaAdvice").innerHTML = `The coma pattern is centred ${dir} the frame centre (white ring). Run <b>Calibrate bolts on the focused field</b> to get bolt instructions.`; return; }
+    const rj = rotatedJ(X.comaCal), p = Core.prescribe(rj.J, m, { gain: S.settings.gain, names: BOLTS });
+    const combo = p.combo.filter((x) => x.turns).map((x) => `Bolt ${x.name}: ${Core.fmtTurn(x.turns)}`);
+    $("comaAdvice").innerHTML = `<b>Turn bolt ${p.single.name} ${Core.fmtTurn(p.single.turns)}</b>` + (combo.length > 1 ? `<div class="muted" style="font-size:16px;margin-top:6px">Or: ${combo.join(" · ")}</div>` : "") +
+      `<div class="muted" style="font-size:15px;margin-top:6px">Refocus if needed, then press "Restart average". ${rj.note}</div>`;
+    if (n >= N) announce("coma", `Bolt ${p.single.name}, ${Core.spokenTurn(p.single.turns)}.`);
+  }
+  function renderTilt() {
+    const n = X.tilt.length;
+    if (!n) { $("tiltNum").innerHTML = "–<small> %</small>"; return; }
+    const m = mean(X.tilt), f = Math.hypot(...m);
+    const v = f < 0.05 ? { text: "No significant tilt", level: 3 } : f < 0.1 ? { text: "Slight tilt", level: 2 } : f < 0.2 ? { text: "Noticeable tilt", level: 1 } : { text: "Strong tilt", level: 0 };
+    $("tiltNum").innerHTML = `${(f * 100).toFixed(1)}<small> % softer</small>`; $("tiltNum").className = "bignum l" + v.level;
+    const side = `${m[1] < -0.02 ? "top" : m[1] > 0.02 ? "bottom" : ""}${Math.abs(m[1]) > 0.02 && Math.abs(m[0]) > 0.02 ? "-" : ""}${m[0] < -0.02 ? "left" : m[0] > 0.02 ? "right" : ""}`;
+    $("tiltVerdict").textContent = v.text + (side && f >= 0.05 ? ` – stars softer towards the ${side}` : ""); $("tiltVerdict").className = "verdict l" + v.level;
+    if (f < 0.05) { $("tiltAdvice").innerHTML = "<b>Sensor is square.</b> Nothing to do."; return; }
+    if (!X.tiltCal || !X.tiltCal.J.flat().every(isFinite)) { $("tiltAdvice").innerHTML = "Stars soften towards the " + (side || "edge") + ". Calibrate your tilt-plate screws for instructions (focus first)."; return; }
+    const names = X.tiltCal.names, p = Core.prescribe(X.tiltCal.J, m, { gain: S.settings.gain, names, maxTurn: 0.5 });
+    const moves = p.combo.filter((x) => x.turns).map((x) => `Screw ${x.name}: ${Core.fmtTurn(x.turns)}`);
+    $("tiltAdvice").innerHTML = moves.length ? moves.join("<br>") + `<div class="muted" style="font-size:15px;margin-top:6px">Push-pull plates: loosen the partner screw first, then retighten. Refocus afterwards.</div>` : "Within one step of square.";
+  }
+  function renderCalStatus() {
+    const ok = (c) => c && c.J.flat().every(isFinite);
+    $("comaCalStatus").textContent = ok(X.comaCal) ? `Bolts calibrated on the focused field ${new Date(X.comaCal.date).toLocaleDateString()}.` : "Not calibrated yet.";
+    $("tiltCalStatus").textContent = ok(X.tiltCal) ? `Tilt plate (${X.tiltCal.names.length} screws) calibrated ${new Date(X.tiltCal.date).toLocaleDateString()}.` : "Not calibrated yet.";
+  }
+  $("btnComaReset").onclick = () => { X.coma = []; X.tilt = []; X.comaLogged = false; renderComa(null); renderTilt(); };
+
+  function feedFieldCollector(rep) {
+    const c = X.fieldCollector; c.tries++;
+    const v = c.key === "coma" ? (rep.coma && rep.coma.usable ? [rep.coma.px, rep.coma.py] : null) : rep.tiltPlane ? [rep.tiltPlane.tx, rep.tiltPlane.ty] : null;
+    if (v) c.vals.push(v);
+    c.onProgress(c.vals.length / c.need, `Measuring: ${c.vals.length}/${c.need} good frames` + (v ? "" : " · last frame unusable"));
+    if (c.vals.length >= c.need || c.tries >= c.need * 3) {
+      X.fieldCollector = null;
+      if (c.vals.length < 2) c.reject(new Error(c.key === "coma" ? "No measurable coma pattern - make the test turn bigger or use a richer star field." : "Too few stars to measure tilt."));
+      else { const m = mean(c.vals); c.resolve({ m, sd: std(c.vals, m) }); }
+    }
+  }
+  const fieldMeasure = (key, W) => new Promise((resolve, reject) => {
+    if (!S.fieldLive) { reject(new Error("Turn on Live mode first, so each new focused frame is analysed.")); return; }
+    X.fieldCollector = { key, need: 3, vals: [], tries: 0, resolve, reject, onProgress: (f, t) => W.progress(f, t) };
+  });
+  $("btnComaCal").onclick = () => {
+    if (!S.fieldLive) { toast("Turn on Live mode first (and keep NINA taking focused frames)."); return; }
+    const turn = S.settings.turn;
+    X.wiz.coma.start(screwSteps(BOLTS, "Bolt", turn, (W) => fieldMeasure("coma", W), "Each measurement uses 3 focused frames."), (c) => {
+      X.comaCal = { J: c.J, turn, date: Date.now(), rot: currentRotation() };
+      store.set("calComa", X.comaCal); X.coma = []; renderComa(null);
+      logHistory({ type: "cal", what: "Primary bolts (focused field)" });
+      return "<b>Saved.</b> The coma panel now gives bolt instructions.";
+    });
+  };
+  $("btnTiltCal").onclick = () => {
+    if (!S.fieldLive) { toast("Turn on Live mode first (and keep NINA taking focused frames)."); return; }
+    const k = Number(S.settings.tiltScrews) || 3, names = Array.from({ length: k }, (_, i) => String(i + 1)), turn = S.settings.turn;
+    X.wiz.tilt.start(screwSteps(names, "Screw", turn, (W) => fieldMeasure("tilt", W), "Number the tilt-plate screws 1, 2, 3… clockwise looking at the back of the camera, starting from the top."), (c) => {
+      X.tiltCal = { J: c.J, names, turn, date: Date.now() };
+      store.set("calTilt", X.tiltCal); X.tilt = []; renderTilt(); renderCalStatus();
+      logHistory({ type: "cal", what: `Tilt plate (${k} screws)` });
+      return "<b>Saved.</b> The tilt panel now gives screw instructions.";
+    });
+  };
+
+  // ------------------------------------------------------------------ NINA Advanced API
+  function ninaURL(path, params = {}) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== "" && v != null) q.set(k, v);
+    const qs = q.toString();
+    return `http://${S.settings.ninaHost || "localhost"}:${S.settings.ninaPort || 1888}/v2/api${path}${qs ? "?" + qs : ""}`;
+  }
+  const ninaStatus = (html) => ($("ninaStatus").innerHTML = html);
+  function updateNinaLabel() { $("ninaExpLabel").textContent = `${S.fieldLive ? "focused-field" : "donut"} exposure: ${S.fieldLive ? S.settings.fieldExp : S.settings.donutExp} s`; }
+  async function ninaTest() {
+    ninaStatus("Testing connection…");
+    try {
+      const r = await fetch(ninaURL("/version"), { cache: "no-store" });
+      const j = await r.json();
+      X.nina.mode = "cors";
+      ninaStatus(`<span class="l3">Connected</span> – Advanced API ${j.Response ?? ""}.`);
+      return true;
+    } catch {
+      try {
+        await fetch(ninaURL("/version"), { mode: "no-cors", cache: "no-store" });
+        X.nina.mode = "blind";
+        ninaStatus(`<span class="l2">NINA answered</span>, but the browser can't read its replies (cross-origin rules). Exposures can still be triggered; the app waits for each frame to appear in the folder.`);
+        return true;
+      } catch {
+        X.nina.mode = null;
+        ninaStatus(`<span class="warn">Can't reach NINA at ${S.settings.ninaHost}:${S.settings.ninaPort}.</span> Is NINA running with the Advanced API plugin installed and its API enabled?`);
+        return false;
+      }
+    }
+  }
+  async function ninaCapture(dur) {
+    const url = ninaURL("/equipment/camera/capture", { duration: dur, gain: S.settings.gainNina, save: true, omitImage: true, waitForResult: X.nina.mode === "cors" ? true : "" });
+    if (X.nina.mode === "cors") {
+      const j = await (await fetch(url, { cache: "no-store" })).json();
+      if (!j.Success) throw new Error(j.Error || "NINA refused the capture");
+    } else await fetch(url, { mode: "no-cors", cache: "no-store" });
+  }
+  function frameArrived() { const w = X.nina.waiter; if (w) { X.nina.waiter = null; w(); } }
+  const waitFrame = (ms) => new Promise((res, rej) => {
+    const t = setTimeout(() => { X.nina.waiter = null; rej(new Error("No new frame arrived in the connected folder. Check NINA saves images there.")); }, ms);
+    X.nina.waiter = () => { clearTimeout(t); res(); };
+  });
+  async function ninaLoop() {
+    if (X.nina.running) { X.nina.running = false; $("btnNinaLoop").textContent = "Stopping…"; return; }
+    if (!S.dir) { toast("Connect the NINA image folder first – that's where the frames arrive."); return; }
+    if (!X.nina.mode && !(await ninaTest())) return;
+    X.nina.running = true; $("btnNinaLoop").textContent = "Stop exposures";
+    let n = 0;
+    while (X.nina.running) {
+      const dur = S.fieldLive ? S.settings.fieldExp : S.settings.donutExp;
+      try {
+        ninaStatus(`Exposing ${dur} s… (#${++n})`);
+        const wait = waitFrame(dur * 1000 + 45000);
+        await ninaCapture(dur);
+        await wait;
+      } catch (err) { ninaStatus(`<span class="warn">Stopped:</span> ${err.message}`); break; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    X.nina.running = false; $("btnNinaLoop").textContent = "Start exposures";
+    if (n && !/Stopped/.test($("ninaStatus").textContent)) ninaStatus(`Stopped after ${n} exposures.`);
+  }
+  $("btnNinaTest").onclick = ninaTest;
+  $("btnNinaLoop").onclick = ninaLoop;
+
+  // ------------------------------------------------------------------ init
+  function initExtras() {
+    X.wiz.lock = makeWizard("lockWiz");
+    X.wiz.coma = makeWizard("comaWiz");
+    X.wiz.tilt = makeWizard("tiltWiz");
+    renderCalStatus(); renderDrift(); updateNinaLabel();
+    $("btnSetSave").addEventListener("click", updateNinaLabel);
+    if (location.protocol.startsWith("http")) {
+      const l = document.createElement("link"); l.rel = "manifest"; l.href = "manifest.webmanifest"; document.head.appendChild(l);
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  }
+
+  // drag & drop
+  function dropZone(id, handler) {
+    const z = $(id);
+    z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });
+    z.addEventListener("dragleave", () => z.classList.remove("over"));
+    z.addEventListener("drop", (e) => { e.preventDefault(); z.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) handler(f); });
+  }
+  dropZone("dropField", fieldFromFile);
+  dropZone("dropSec", (f) => dayFromFile(f));
+
+  // ------------------------------------------------------------------ init
+  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras();
+  window.addEventListener("resize", () => {});
+})();
+
+</script>
+</body>
+</html>

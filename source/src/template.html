@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newtonian Collimation Assistant</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0d12'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23e6e9f0' stroke='%233fd5e6' stroke-width='3'/%3E%3Ccircle cx='34' cy='31' r='10' fill='%230b0d12' stroke='%23ff9d3b' stroke-width='2'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#141821">
+<style>
+:root{
+  --bg:#0b0d12; --panel:#141821; --panel2:#1b2030; --line:#2a3044; --text:#e6e9f0; --muted:#8d95a8;
+  --accent:#6aa8ff; --good:#3ecf8e; --ok:#c8d84a; --warn:#f0a43a; --bad:#ff5d5d;
+  --cyan:#3fd5e6; --orange:#ff9d3b; --yellow:#ffe14a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:17px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--accent)}
+button.primary{background:#2457c5;border-color:#3a6ee0;font-weight:600}
+button.primary:hover{background:#2c63db}
+button.big{font-size:20px;padding:14px 22px;min-height:56px}
+button:disabled{opacity:.45;cursor:default}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:19px;margin:0 12px 0 0;font-weight:650;letter-spacing:.2px}
+header .spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:15px;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.live{background:var(--good);box-shadow:0 0 8px var(--good)}
+.dot.demo{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+nav{display:flex;gap:4px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+nav button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:14px 18px;color:var(--muted);font-size:17px}
+nav button.active{color:var(--text);border-bottom-color:var(--accent)}
+main{padding:16px}
+section{display:none}
+section.active{display:block}
+.grid{display:grid;grid-template-columns:minmax(360px,1.25fr) minmax(340px,1fr);gap:16px}
+@media (max-width:1000px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
+canvas{display:block;width:100%;background:#000;border-radius:10px}
+#donutCanvas,#secCanvas{width:auto;max-width:100%;max-height:calc(100vh - 250px);margin:auto}
+.bignum{font-size:76px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.bignum small{font-size:26px;color:var(--muted);font-weight:500}
+.verdict{font-size:24px;font-weight:600;margin-top:6px}
+.l0{color:var(--bad)}.l1{color:var(--warn)}.l2{color:var(--ok)}.l3{color:var(--good)}
+.muted{color:var(--muted)}
+.warn{color:var(--warn);font-weight:600}
+.advice{background:var(--panel2);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:14px 16px;margin-top:14px;font-size:20px}
+.advice b{font-size:24px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{padding:8px 10px;border-radius:8px;color:var(--muted);display:flex;gap:10px;align-items:center}
+.steps li.cur{background:var(--panel2);color:var(--text);font-weight:600}
+.steps li.done{color:var(--good)}
+.stepcard{font-size:22px;padding:18px;background:var(--panel2);border-radius:12px;border:1px solid var(--line);margin:12px 0}
+.progress{height:10px;background:#000;border-radius:6px;overflow:hidden;margin-top:10px}
+.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+table{border-collapse:collapse;width:100%}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.g3 div{background:var(--panel2);border-radius:8px;padding:10px;text-align:center;font-variant-numeric:tabular-nums}
+.g3 div b{display:block;font-size:22px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--accent);color:var(--text)}
+.demo-panel{display:none;margin-top:14px}
+body.demo .demo-panel{display:block}
+.bolts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bolts div{background:var(--panel2);border-radius:10px;padding:8px;text-align:center}
+.bolts button{padding:6px 10px;min-height:38px;margin:2px}
+ul.diag{padding-left:20px;font-size:18px}
+#nightOverlay{position:fixed;inset:0;background:#ff0000;mix-blend-mode:multiply;pointer-events:none;display:none;z-index:99}
+body.night #nightOverlay{display:block}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:560px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog label{display:grid;grid-template-columns:1fr 160px;gap:10px;align-items:center;margin:8px 0}
+dialog input,dialog select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px}
+.help h3{margin:18px 0 6px}
+.help li{margin:4px 0}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:.9em}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none;z-index:50;font-size:17px}
+</style>
+</head>
+<body>
+<div id="nightOverlay"></div>
+<header>
+  <h1>Collimation Assistant</h1>
+  <button id="btnConnect" class="primary">Connect NINA folder</button>
+  <button id="btnReconnect" style="display:none"></button>
+  <button id="btnDemo">Demo mode</button>
+  <span class="pill" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span></span>
+  <span class="spacer"></span>
+  <button id="btnAudio" title="Spoken instructions and proximity beeps">Audio: off</button>
+  <button id="btnNight" title="Red night mode">Night mode</button>
+  <button id="btnSettings">Settings</button>
+</header>
+<nav>
+  <button data-tab="collimate" class="active">1 · Collimate</button>
+  <button data-tab="calibrate">2 · Calibrate bolts</button>
+  <button data-tab="field">3 · Field check</button>
+  <button data-tab="secondary">Daytime: focuser view</button>
+  <button data-tab="history">History</button>
+  <button data-tab="help">Help</button>
+</nav>
+<main>
+<!-- ============================================================ COLLIMATE -->
+<section id="tab-collimate" class="active">
+  <div class="grid">
+    <div class="card">
+      <h2>Defocused star</h2>
+      <canvas id="donutCanvas" width="720" height="720"></canvas>
+      <div class="muted" style="margin-top:8px">Cyan: star disc · Orange: secondary shadow · Yellow arrow: which way the shadow is off-centre (exaggerated).</div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Shadow offset (averaged)</h2>
+        <div class="bignum" id="bigNum">–<small> %</small></div>
+        <div class="verdict" id="verdict">Waiting for frames…</div>
+        <div class="muted" id="frameInfo" style="margin-top:6px"></div>
+        <div class="warn" id="warnings" style="margin-top:6px"></div>
+        <div class="advice" id="advice">Connect your NINA image folder (or try Demo mode), centre a bright star, defocus it into a donut and start NINA's snapshot loop with <b>Save</b> ticked.</div>
+        <div class="row">
+          <button id="btnAdjusted" class="big">I've adjusted – restart average</button>
+          <label class="muted"><input type="file" id="fileDonut" accept=".fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileDonut').click()">Analyse a FITS file…</button></label>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>History</h2>
+        <canvas id="histCanvas" width="700" height="200"></canvas>
+        <div class="muted" style="margin-top:6px">Green line 2 % = excellent · orange line 5 % = good</div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>NINA control <span class="muted" style="text-transform:none;letter-spacing:0">(Advanced API plugin)</span></h2>
+        <div class="row" style="margin-top:0">
+          <button id="btnNinaTest">Test connection</button>
+          <button id="btnNinaLoop" class="primary">Start exposures</button>
+          <span class="muted" id="ninaExpLabel"></span>
+        </div>
+        <div class="muted" id="ninaStatus" style="margin-top:8px">The app can ask NINA to take each exposure, so you don't need a snapshot loop. Install the Advanced API plugin in NINA, then set the exposure in Settings. Frames still arrive through the connected folder.</div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Lock-screw check</h2>
+        <div class="muted" id="lockIntro">When you're happy, measure, tighten the locking screws, and measure again, so you know the locks didn't shift anything.</div>
+        <div id="lockWiz"></div>
+        <div class="row"><button id="btnLockStart">Start lock-screw check</button></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Altitude &amp; temperature drift</h2>
+        <canvas id="driftCanvas" width="700" height="260"></canvas>
+        <div id="driftSummary" class="muted" style="margin-top:8px">Read from each frame's FITS header (altitude and focuser/ambient temperature). Collimate at a few different altitudes to see whether the primary shifts.</div>
+        <div class="row"><button id="btnDriftClear">Clear drift data</button></div>
+      </div>
+      <div class="card demo-panel">
+        <h2>Demo: simulated scope</h2>
+        <div class="muted" style="margin-bottom:8px">Turn the simulated bolts to see how the display responds.</div>
+        <div class="bolts" id="demoBolts"></div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ CALIBRATE -->
+<section id="tab-calibrate">
+  <div class="grid">
+    <div class="card">
+      <h2>Label your primary bolts</h2>
+      <svg viewBox="0 0 400 410" style="width:100%;max-width:440px;display:block;margin:auto">
+        <circle cx="200" cy="210" r="160" fill="#141821" stroke="#2a3044" stroke-width="4"/>
+        <circle cx="200" cy="210" r="120" fill="none" stroke="#2a3044" stroke-width="2" stroke-dasharray="6 6"/>
+        <rect x="170" y="8" width="60" height="34" rx="6" fill="#1b2030" stroke="#6aa8ff"/>
+        <text x="200" y="31" fill="#e6e9f0" font-size="15" text-anchor="middle">focuser</text>
+        <line x1="200" y1="42" x2="200" y2="62" stroke="#6aa8ff" stroke-width="2"/>
+        <g font-size="28" font-weight="700" text-anchor="middle" fill="#0b0d12">
+          <circle cx="200" cy="90" r="26" fill="#3fd5e6"/><text x="200" y="100">A</text>
+          <circle cx="304" cy="270" r="26" fill="#ff9d3b"/><text x="304" y="280">B</text>
+          <circle cx="96" cy="270" r="26" fill="#3ecf8e"/><text x="96" y="280">C</text>
+        </g>
+        <path d="M 260 110 A 140 140 0 0 1 320 200" fill="none" stroke="#8d95a8" stroke-width="3" marker-end="url(#ah)"/>
+        <defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8d95a8"/></marker></defs>
+        <text x="200" y="382" fill="#8d95a8" font-size="15" text-anchor="middle">Viewed from behind the mirror</text><text x="200" y="400" fill="#8d95a8" font-size="15" text-anchor="middle">A nearest the focuser, then clockwise</text>
+      </svg>
+      <p class="muted">Put a bit of tape with A, B, C on the three collimation bolts (not the locking screws). Back the locking screws off slightly before you start. "Clockwise" always means as seen from behind the mirror.</p>
+    </div>
+    <div class="card">
+      <h2>Calibration wizard</h2>
+      <ul class="steps" id="calSteps"></ul>
+      <div class="stepcard" id="calInstruction">Calibration teaches the app how each bolt moves the shadow, so it can give bolt-by-bolt instructions. It takes about 5 minutes. Redo it if you rotate the camera.</div>
+      <div class="progress"><div id="calProgress"></div></div>
+      <div class="muted" id="calProgressText" style="margin-top:6px"></div>
+      <div class="row">
+        <button id="btnCalStart" class="primary big">Start calibration</button>
+        <button id="btnCalAction" class="primary big" style="display:none">Measure</button>
+        <button id="btnCalCancel" style="display:none">Cancel</button>
+      </div>
+      <h2 style="margin-top:22px">Current calibration</h2>
+      <div id="calTable" class="muted">None yet.</div>
+      <div class="row">
+        <button id="btnCalExport">Export…</button>
+        <input type="file" id="fileCal" accept=".json" style="display:none"><button onclick="document.getElementById('fileCal').click()">Import…</button>
+        <button id="btnCalClear">Clear</button>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ FIELD -->
+<section id="tab-field">
+  <div class="grid">
+    <div class="card">
+      <h2>In-focus frame</h2>
+      <div class="drop" id="dropField">Drop a focused FITS frame here (10–30 s of a star-rich field), or
+        <input type="file" id="fileField" accept=".fits,.fit,.fts" style="display:none">
+        <div class="row" style="justify-content:center"><button onclick="document.getElementById('fileField').click()">Open FITS…</button><button id="btnFieldLatest">Use latest NINA frame</button><button id="btnFieldLive" class="primary">Live: analyse every new frame</button></div>
+      </div>
+      <canvas id="fieldCanvas" width="1200" height="675" style="margin-top:12px"></canvas>
+      <div class="muted" style="margin-top:6px">Orange whiskers show the direction and amount of star elongation (round stars have none).</div>
+    </div>
+    <div class="card">
+      <h2>Result</h2>
+      <div id="fieldSummary" class="muted">No frame analysed yet.</div>
+      <h2 style="margin-top:16px">Star size across the frame (FWHM)</h2>
+      <div class="g3" id="fieldGrid"></div>
+      <h2 style="margin-top:16px">Diagnosis</h2>
+      <ul class="diag" id="fieldDiag"></ul>
+      <details style="margin-top:10px"><summary class="muted">How to read this</summary>
+        <ul class="muted">
+          <li><b>One side or corner worse</b> than the opposite one → sensor tilt.</li>
+          <li><b>Outer stars stretched outwards</b> (radially) → coma corrector too close to the sensor, or collimation.</li>
+          <li><b>Outer stars stretched sideways</b> (tangentially) → corrector too far from the sensor.</li>
+          <li><b>Everything stretched the same way</b> → guiding/tracking, not optics.</li>
+        </ul></details>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>Focused-field collimation (coma centre)</h2>
+      <div class="bignum" id="comaNum" style="font-size:56px">–<small> %</small></div>
+      <div class="verdict" id="comaVerdict" style="font-size:20px"></div>
+      <div class="advice" id="comaAdvice" style="font-size:18px">For the final polish at f/4: focus, take 10–30 s frames of a rich star field, and turn on <b>Live</b>. The app finds where the coma pattern is centred (the white ring on the image). Collimation is perfect when that point sits at the frame centre.</div>
+      <div id="comaWiz"></div>
+      <div class="row"><button id="btnComaCal">Calibrate bolts on the focused field</button><button id="btnComaReset">Restart average</button></div>
+      <div class="muted" id="comaCalStatus" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Sensor tilt plate</h2>
+      <div class="bignum" id="tiltNum" style="font-size:56px">–<small> %</small></div>
+      <div class="verdict" id="tiltVerdict" style="font-size:20px"></div>
+      <div class="advice" id="tiltAdvice" style="font-size:18px">Tilt shows up as stars getting softer towards one side. If your camera has a tilt plate, calibrate its screws once and the app will tell you which to turn.</div>
+      <div id="tiltWiz"></div>
+      <div class="row"><button id="btnTiltCal">Calibrate tilt-plate screws</button></div>
+      <div class="muted" id="tiltCalStatus" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SECONDARY -->
+<section id="tab-secondary">
+  <div class="grid">
+    <div class="card">
+      <h2>Focuser view</h2>
+      <div class="row" style="margin-top:0">
+        <select id="daySource" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
+          <option value="">Choose a camera…</option>
+        </select>
+        <button id="btnDayCam" class="primary">Start camera</button>
+        <button id="btnDayFolder">Watch an image folder…</button>
+        <input type="file" id="fileSec" accept="image/*,.fits,.fit,.fts" style="display:none"><button onclick="document.getElementById('fileSec').click()">Open photo…</button>
+      </div>
+      <div class="drop" id="dropSec" style="margin-top:10px">Camera in the focuser (or behind a sight tube), tube evenly lit from the front. You can also drop a photo here.</div>
+      <canvas id="secCanvas" width="800" height="800" style="margin-top:12px"></canvas>
+      <div class="muted" style="margin-top:6px"><b style="color:var(--cyan)">Cyan</b> secondary outline · <b style="color:#7CFC00">green</b> primary reflection · <b style="color:var(--orange)">orange</b> secondary's reflection (shadow) · dashed = saved reference</div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Secondary mirror <span class="muted" style="text-transform:none;letter-spacing:0">(green centred in cyan)</span></h2>
+        <div class="bignum" id="daySecNum" style="font-size:56px">–<small> %</small></div>
+        <div class="verdict" id="daySecVerdict" style="font-size:20px"></div>
+        <div class="advice" id="daySecAdvice" style="font-size:18px">Calibrate the secondary screws below to get screw-by-screw instructions.</div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Primary mirror <span class="muted" style="text-transform:none;letter-spacing:0">(orange vs green)</span></h2>
+        <div class="bignum" id="dayPriNum" style="font-size:56px">–<small> %</small></div>
+        <div class="verdict" id="dayPriVerdict" style="font-size:20px"></div>
+        <div class="advice" id="dayPriAdvice" style="font-size:18px"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Reference &amp; averaging</h2>
+        <div id="dayInfo" class="muted"></div>
+        <div class="row">
+          <button id="btnDayRef" class="primary">Save as known-good reference</button>
+          <button id="btnDayRefClear">Clear reference</button>
+          <button id="btnDayReset">Restart average</button>
+        </div>
+        <div class="muted" style="margin-top:8px;font-size:15px">Save a reference right after a star test (or artificial-star test) says collimation is excellent. Later daytime checks then compare against it, which allows for the Quattro's deliberate secondary offset. Keep the camera seated the same way each time.</div>
+      </div>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card">
+      <h2>Label the screws</h2>
+      <svg viewBox="0 0 480 320" style="width:100%;max-width:560px;display:block;margin:auto">
+        <g transform="translate(125,130)">
+          <ellipse rx="70" ry="95" fill="#141821" stroke="#2a3044" stroke-width="4"/>
+          <circle r="9" fill="#8d95a8"/>
+          <g font-size="22" font-weight="700" text-anchor="middle" fill="#0b0d12">
+            <circle cx="0" cy="-60" r="18" fill="#3fd5e6"/><text x="0" y="-52">1</text>
+            <circle cx="52" cy="30" r="18" fill="#ff9d3b"/><text x="52" y="38">2</text>
+            <circle cx="-52" cy="30" r="18" fill="#3ecf8e"/><text x="-52" y="38">3</text>
+          </g>
+          <text y="125" fill="#e6e9f0" font-size="15" text-anchor="middle">Secondary (front view)</text>
+          <text y="144" fill="#8d95a8" font-size="13" text-anchor="middle">1 nearest focuser, then clockwise</text>
+          <text y="162" fill="#8d95a8" font-size="13" text-anchor="middle">grey dot = centre bolt</text>
+        </g>
+        <g transform="translate(355,130)">
+          <circle r="85" fill="#141821" stroke="#2a3044" stroke-width="4"/>
+          <g font-size="22" font-weight="700" text-anchor="middle" fill="#0b0d12">
+            <circle cx="0" cy="-60" r="18" fill="#3fd5e6"/><text x="0" y="-52">A</text>
+            <circle cx="52" cy="30" r="18" fill="#ff9d3b"/><text x="52" y="38">B</text>
+            <circle cx="-52" cy="30" r="18" fill="#3ecf8e"/><text x="-52" y="38">C</text>
+          </g>
+          <text y="125" fill="#e6e9f0" font-size="15" text-anchor="middle">Primary (from behind)</text>
+          <text y="144" fill="#8d95a8" font-size="13" text-anchor="middle">same labels as the star tab</text>
+        </g>
+      </svg>
+      <p class="muted">Secondary tilt screws push the holder, while the centre bolt pulls it back. To tilt it, always <b>loosen first, then tighten</b>. The app lists its moves in that order. Leave the centre bolt alone unless the outline itself is off-centre.</p>
+    </div>
+    <div class="card">
+      <h2>Daytime calibration</h2>
+      <div class="row" style="margin-top:0">
+        <button id="btnDayCalSec" class="primary">Calibrate secondary screws</button>
+        <button id="btnDayCalPri">Calibrate primary bolts (daytime)</button>
+      </div>
+      <ul class="steps" id="dayCalSteps" style="margin-top:10px"></ul>
+      <div class="stepcard" id="dayCalInstruction">Each calibration nudges one screw at a time and watches how the view moves. It takes a few minutes, and you redo it only if you move or re-seat the camera.</div>
+      <div class="progress"><div id="dayCalProgress"></div></div>
+      <div class="muted" id="dayCalProgressText" style="margin-top:6px"></div>
+      <div class="row">
+        <button id="btnDayCalAction" class="primary big" style="display:none">Measure</button>
+        <button id="btnDayCalCancel" style="display:none">Cancel</button>
+      </div>
+      <div id="dayCalStatus" class="muted" style="margin-top:12px"></div>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ HISTORY -->
+<section id="tab-history">
+  <div class="card">
+    <h2>Collimation over time</h2>
+    <canvas id="histLogCanvas" width="1400" height="300"></canvas>
+    <div class="row">
+      <select id="histFilter" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px">
+        <option value="">All entries</option><option value="collimate">Star collimation</option><option value="coma">Focused-field</option>
+        <option value="lock">Lock-screw checks</option><option value="field">Field checks</option><option value="day">Daytime checks</option><option value="cal">Calibrations</option>
+      </select>
+      <button id="btnHistCsv">Export CSV</button><button id="btnHistJson">Export JSON</button>
+      <input type="file" id="fileHist" accept=".json" style="display:none"><button onclick="document.getElementById('fileHist').click()">Import JSON…</button>
+      <button id="btnHistClear">Clear history</button>
+    </div>
+    <div id="histTable" style="margin-top:12px;max-height:60vh;overflow:auto"></div>
+  </div>
+</section>
+<!-- ============================================================ HELP -->
+<section id="tab-help">
+  <div class="card help" style="max-width:900px">
+    <h3>One-time setup</h3>
+    <ol>
+      <li>Open this file in <b>Microsoft Edge</b> or <b>Google Chrome</b> on the imaging PC. Firefox can't watch folders.</li>
+      <li>In NINA: <i>Options → Imaging → File settings</i>, set the format to <b>FITS</b>.</li>
+      <li>Click <b>Connect NINA folder</b> and choose tonight's image folder, or the folder NINA puts snapshots in. Pick the most specific folder you can, because a huge archive folder is slow to watch. The app remembers it, so next time just click <b>Reconnect</b>.</li>
+    </ol>
+    <h3>Each session</h3>
+    <ol>
+      <li>Let the scope cool with the fan on. Point at a bright star (mag 2–4) and <b>centre it</b> (an off-centre star gives a lopsided donut even when collimated).</li>
+      <li>Defocus until the donut is roughly 60–100 px across.</li>
+      <li>In NINA's Imaging tab set a short snapshot (start at 1–2 s; the star must not saturate) and turn on <b>Loop</b> and <b>Save</b>.</li>
+      <li><b>Calibrate bolts</b> tab: do this once (and again if you rotate the camera).</li>
+      <li><b>Collimate</b> tab: wait for the average to settle, make the suggested turn, recentre the star if it moved, then press <b>I've adjusted</b>. Repeat until you're in the green.</li>
+      <li>Tighten the locking screws and check the reading didn't change.</li>
+      <li>Focus, take a 10–30 s frame, and check it in <b>Field check</b>.</li>
+    </ol>
+    <h3>Daytime checks (no stars needed)</h3>
+    <ol>
+      <li>Put a camera in the focuser (your guide camera with a short lens, or behind a sight tube) and light the tube evenly from the front. A white sheet or flat panel works well.</li>
+      <li><b>Daytime: focuser view</b> tab: pick the camera and press <b>Start camera</b>. If your guide camera doesn't appear in the list, save frames from its own software into a folder and use <b>Watch an image folder</b>.</li>
+      <li>Calibrate the secondary screws once, then follow the instructions until the secondary reads green.</li>
+      <li>The primary can only be judged in daylight against a <b>reference</b>. After a star (or artificial-star) test confirms excellent collimation, press <b>Save as known-good reference</b>. Later daytime checks show how far you've drifted from it, with bolt instructions once you've done the daytime primary calibration.</li>
+      <li>An artificial star 20 m or more away also works with the <b>Collimate</b> tab in daylight. It doesn't need to be in focus, only defocused into a donut.</li>
+    </ol>
+    <h3>Extras</h3>
+    <ul>
+      <li><b>Audio</b> (top right): the app reads each adjustment aloud and beeps faster as you get closer, so you can work at the back of the tube without watching the screen. Turn it on with a click, because browsers need one before they'll play sound.</li>
+      <li><b>NINA control</b> (Collimate tab): with NINA's <i>Advanced API</i> plugin installed, the app takes each exposure itself. Frames still arrive through the connected folder. Set the exposures in Settings.</li>
+      <li><b>Focused-field collimation</b> (Field check tab): for the final polish, focus, turn on <b>Live</b> and use 10–30 s exposures. The white ring shows where the coma pattern is centred; collimation is perfect when it sits on the cyan cross. Calibrate the bolts on the focused field once.</li>
+      <li><b>Sensor tilt plate</b>: same idea. Calibrate the tilt-plate screws once, then follow the instructions.</li>
+      <li><b>Lock-screw check</b>: measures before and after tightening the locking screws, and warns if the locks pulled things out of line.</li>
+      <li><b>Drift chart</b>: uses the altitude and temperature NINA writes into each FITS file, to show whether the primary shifts as the tube tilts or cools.</li>
+      <li><b>Camera rotation</b>: if NINA writes the rotation angle into the FITS header (or you enter it in Settings), calibrations are rotated automatically when the camera is turned. If instructions start making things worse after a rotation, switch "Rotation direction" in Settings.</li>
+      <li><b>History</b>: every settled reading, check and calibration is logged here, with CSV/JSON export.</li>
+    </ul>
+    <h3>Tips</h3>
+    <ul>
+      <li>The app deliberately suggests a bit less than the full correction, because seeing makes single frames jump around. Several small steps beat one big one.</li>
+      <li>Poor seeing? Increase "frames to average" in Settings.</li>
+      <li>Try <b>Night mode</b> to keep your dark adaptation; it also suits remote desktop.</li>
+      <li>Everything runs locally in your browser. Nothing is uploaded.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<dialog id="dlgSettings" style="max-height:90vh;overflow:auto">
+  <h2 style="margin-top:0">Settings</h2>
+  <label>Frames to average <input type="number" id="setAverage" min="1" max="50"></label>
+  <label>Correction gain (0.3–1) <input type="number" id="setGain" min="0.2" max="1" step="0.05"></label>
+  <label>Calibration test turn <select id="setTurn"><option value="0.0625">1/16 turn</option><option value="0.125">1/8 turn</option><option value="0.25">1/4 turn</option></select></label>
+  <label>Saturation level (ADU) <input type="number" id="setSat"></label>
+  <label>Arrow exaggeration <input type="number" id="setArrow" min="1" max="30"></label>
+  <label>Image scale (″/px) <input type="number" id="setScale" step="0.01"></label>
+  <label>Folder depth to watch <input type="number" id="setDepth" min="0" max="6"></label>
+  <label>Check folder every (ms) <input type="number" id="setPoll" min="300" step="100"></label>
+  <h3 style="margin:16px 0 4px">Audio</h3>
+  <label>Spoken instructions <select id="setVoice"><option value="1">On</option><option value="0">Off</option></select></label>
+  <label>Proximity beeps <select id="setBeeps"><option value="1">On</option><option value="0">Off</option></select></label>
+  <h3 style="margin:16px 0 4px">NINA Advanced API</h3>
+  <label>Host <input type="text" id="setNinaHost"></label>
+  <label>Port <input type="number" id="setNinaPort"></label>
+  <label>Donut exposure (s) <input type="number" id="setDonutExp" step="0.1"></label>
+  <label>Focused-field exposure (s) <input type="number" id="setFieldExp" step="1"></label>
+  <label>Gain (blank = NINA default) <input type="text" id="setGainNina"></label>
+  <h3 style="margin:16px 0 4px">Camera rotation</h3>
+  <label>Camera angle (°) if not in FITS header <input type="text" id="setCamAngle" placeholder="e.g. 92.5"></label>
+  <label>Rotation direction <select id="setRotSign"><option value="1">Normal</option><option value="-1">Reversed</option></select></label>
+  <h3 style="margin:16px 0 4px">Tilt plate</h3>
+  <label>Number of tilt screws <select id="setTiltScrews"><option value="3">3</option><option value="4">4</option></select></label>
+  <div class="row" style="justify-content:flex-end"><button id="btnSetCancel">Cancel</button><button id="btnSetSave" class="primary">Save</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+/*__CORE__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>
