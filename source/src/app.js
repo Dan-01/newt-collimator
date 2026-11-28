@@ -256,7 +256,7 @@
     }
   }
   async function connect(handle) {
-    stopDemo();
+    stopDemo(); if (typeof apiStop === "function") apiStop(true);
     S.dir = handle; S.seen = new Map(); S.hist = []; S.series = []; S.frames = 0; S.last = null;
     setStatus("Scanning " + handle.name + "…", "");
     const found = []; const t0 = performance.now();
@@ -314,7 +314,7 @@
     async set(k, v) { const db = await this.open(); return new Promise((res) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = res; }); },
   };
   $("btnConnect").onclick = async () => {
-    if (!window.showDirectoryPicker) { toast("This browser can't watch folders – open the file in Microsoft Edge or Google Chrome.", 7000); return; }
+    if (!window.showDirectoryPicker) { toast("This browser can't watch folders. Use \"Connect via NINA API\" instead (works in Firefox), or open the app in Edge/Chrome.", 9000); return; }
     try {
       const h = await window.showDirectoryPicker({ id: "nina", mode: "read" });
       try { await idb.set("dir", h); } catch { /* not critical */ }
@@ -334,6 +334,7 @@
   // ------------------------------------------------------------------ demo mode (simulated scope)
   function startDemo(restart) {
     if (!restart) {
+      apiStop(true);
       clearInterval(S.pollTimer); S.dir = null;
       const rot = Math.random() * 2 * Math.PI, flip = Math.random() < 0.5 ? -1 : 1;
       const ang = [90, 210, 330].map((a) => flip * (a * Math.PI / 180) + rot);

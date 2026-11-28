@@ -423,12 +423,12 @@
   }
   function frameArrived() { const w = X.nina.waiter; if (w) { X.nina.waiter = null; w(); } }
   const waitFrame = (ms) => new Promise((res, rej) => {
-    const t = setTimeout(() => { X.nina.waiter = null; rej(new Error("No new frame arrived in the connected folder. Check NINA saves images there.")); }, ms);
+    const t = setTimeout(() => { X.nina.waiter = null; rej(new Error(X.api.on ? "No new frame arrived from NINA's image history." : "No new frame arrived in the connected folder. Check NINA saves images there.")); }, ms);
     X.nina.waiter = () => { clearTimeout(t); res(); };
   });
   async function ninaLoop() {
     if (X.nina.running) { X.nina.running = false; $("btnNinaLoop").textContent = "Stopping…"; return; }
-    if (!S.dir) { toast("Connect the NINA image folder first – that's where the frames arrive."); return; }
+    if (!S.dir && !X.api.on) { toast("Connect the NINA image folder or the NINA API first – that's how the frames arrive."); return; }
     if (!X.nina.mode && !(await ninaTest())) return;
     X.nina.running = true; $("btnNinaLoop").textContent = "Stop exposures";
     let n = 0;
@@ -445,6 +445,91 @@
     X.nina.running = false; $("btnNinaLoop").textContent = "Start exposures";
     if (n && !/Stopped/.test($("ninaStatus").textContent)) ninaStatus(`Stopped after ${n} exposures.`);
   }
+  // ------------------------------------------------------------------ frames straight from NINA (no folder; any browser)
+  X.api = { on: false, timer: null, count: null, newestFirst: null, busy: false, fails: 0 };
+  async function apiJSON(path, params) {
+    const j = await (await fetch(ninaURL(path, params), { cache: "no-store" })).json();
+    if (j.Success === false) throw new Error(j.Error || "NINA returned an error");
+    return j.Response;
+  }
+  async function apiCount() {
+    const r = await apiJSON("/image-history", { count: true });
+    const n = typeof r === "number" ? r : Array.isArray(r) ? r.length : Number(r);
+    if (!isFinite(n)) throw new Error("Unexpected image-history reply");
+    return n;
+  }
+  const entryTime = (e) => {
+    if (!e || typeof e !== "object") return NaN;
+    for (const k of Object.keys(e)) if (/date|time/i.test(k)) { const t = Date.parse(e[k]); if (isFinite(t)) return t; }
+    return NaN;
+  };
+  async function apiLatestIndex(n) {
+    // Work out once whether NINA's history is oldest-first (usual) or newest-first.
+    if (X.api.newestFirst == null && n >= 2) {
+      try {
+        const first = await apiJSON("/image-history", { index: 0 }), last = await apiJSON("/image-history", { index: n - 1 });
+        const t0 = entryTime(Array.isArray(first) ? first[0] : first), t1 = entryTime(Array.isArray(last) ? last[0] : last);
+        if (isFinite(t0) && isFinite(t1)) X.api.newestFirst = t0 > t1;
+      } catch { /* fall back to oldest-first */ }
+    }
+    return X.api.newestFirst ? 0 : n - 1;
+  }
+  async function apiFetchImage(idx) {
+    const r = await fetch(ninaURL(`/image/${idx}`, { raw_fits: true }), { cache: "no-store" });
+    const ct = r.headers.get("content-type") || "";
+    let buf;
+    if (ct.includes("json")) {
+      const j = await r.json();
+      if (j.Success === false) throw new Error(j.Error || "NINA couldn't send the image");
+      if (typeof j.Response !== "string") throw new Error("Unexpected image reply");
+      const bin = atob(j.Response), u = new Uint8Array(bin.length);
+      for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i);
+      buf = u.buffer;
+    } else buf = await r.arrayBuffer();
+    return Core.parseFITS(buf);
+  }
+  function apiStop(quiet) {
+    if (!X.api.on) return;
+    clearInterval(X.api.timer); X.api.on = false;
+    $("btnConnectApi").textContent = "Connect via NINA API"; $("btnConnectApi").classList.remove("primary");
+    if (!quiet) setStatus("Not connected", "");
+  }
+  async function apiStart() {
+    if (X.api.on) { apiStop(); return; }
+    if (S.demo) stopDemo();
+    if (!(await ninaTest())) return;
+    if (X.nina.mode !== "cors") {
+      ninaStatus(`<span class="warn">NINA answered, but this browser isn't allowed to read its replies.</span> In NINA, open the Advanced API plugin's settings and enable its cross-origin / access-control header option if it has one, then try again. Otherwise use Edge or Chrome with <b>Connect NINA folder</b>.`);
+      toast("NINA's API isn't letting the browser read images – see the NINA control panel for what to change.", 8000);
+      return;
+    }
+    try { X.api.count = await apiCount(); } catch (err) { toast("Couldn't read NINA's image history: " + err.message); return; }
+    clearInterval(S.pollTimer); S.dir = null;
+    S.hist = []; S.series = []; S.frames = 0; S.last = null;
+    X.api.on = true; X.api.fails = 0; X.api.newestFirst = null;
+    $("btnConnectApi").textContent = "Disconnect NINA API"; $("btnConnectApi").classList.add("primary");
+    setStatus(`NINA API (${S.settings.ninaHost}) · waiting for the next frame`, "live");
+    X.api.timer = setInterval(apiPoll, Math.max(500, S.settings.poll));
+  }
+  async function apiPoll() {
+    if (!X.api.on || X.api.busy) return;
+    X.api.busy = true;
+    try {
+      const n = await apiCount();
+      if (n < X.api.count) X.api.count = n; // history was cleared in NINA
+      if (n > X.api.count) {
+        const idx = await apiLatestIndex(n), img = await apiFetchImage(idx);
+        X.api.count = n;
+        handleFrame(img, `NINA image #${n}`);
+        setStatus(`NINA API (${S.settings.ninaHost}) · last: image #${n}`, "live");
+      }
+      X.api.fails = 0;
+    } catch (err) {
+      if (++X.api.fails >= 5) { apiStop(true); setStatus("Lost contact with NINA – click Connect via NINA API again", ""); toast("NINA API: " + err.message, 8000); }
+    } finally { X.api.busy = false; }
+  }
+  $("btnConnectApi").onclick = apiStart;
+
   $("btnNinaTest").onclick = ninaTest;
   $("btnNinaLoop").onclick = ninaLoop;
 

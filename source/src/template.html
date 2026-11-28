@@ -86,6 +86,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 <header>
   <h1>Collimation Assistant</h1>
   <button id="btnConnect" class="primary">Connect NINA folder</button>
+  <button id="btnConnectApi" title="Fetch frames straight from NINA (works in Firefox, and from another device on your network)">Connect via NINA API</button>
   <button id="btnReconnect" style="display:none"></button>
   <button id="btnDemo">Demo mode</button>
   <span class="pill" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span></span>
@@ -375,7 +376,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
   <div class="card help" style="max-width:900px">
     <h3>One-time setup</h3>
     <ol>
-      <li>Open this file in <b>Microsoft Edge</b> or <b>Google Chrome</b> on the imaging PC. Firefox can't watch folders.</li>
+      <li>Open the app in <b>Microsoft Edge</b>, <b>Google Chrome</b> or <b>Firefox</b>. Edge/Chrome can watch NINA's image folder. Any browser, Firefox included, can use <b>Connect via NINA API</b>, which fetches each frame straight from NINA's Advanced API plugin. That also works from a laptop or tablet on your home network: put the imaging PC's address in Settings → Host.</li>
       <li>In NINA: <i>Options → Imaging → File settings</i>, set the format to <b>FITS</b>.</li>
       <li>Click <b>Connect NINA folder</b> and choose tonight's image folder, or the folder NINA puts snapshots in. Pick the most specific folder you can, because a huge archive folder is slow to watch. The app remembers it, so next time just click <b>Reconnect</b>.</li>
     </ol>
