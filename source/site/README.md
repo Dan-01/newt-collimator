@@ -12,6 +12,8 @@ A browser-based collimation assistant for fast Newtonians (built around a Sky-Wa
 
 Everything runs locally in the browser; nothing is uploaded.
 
+**Live app:** https://dan-01.github.io/newt-collimator/, or download [`Collimation-Assistant.html`](Collimation-Assistant.html) and open it directly. The single file is the most reliable option for NINA control.
+
 ## Use
 Open the page in Microsoft Edge or Google Chrome. Firefox works too, using *Connect via NINA API* instead of folder watching. To install it as an app, choose *Install* (the icon in the address bar, or the menu: *Apps → Install this site as an app*).
 It works offline once installed.
@@ -23,3 +25,7 @@ It works offline once installed.
 
 ## NINA control from the hosted version
 NINA's Advanced API runs on `http://localhost:1888`. Recent Chrome/Edge versions ask for permission before a website can talk to devices on your local network; allow it when prompted. If it's blocked, use the downloaded single-file version (open the HTML file directly) for NINA control.
+
+## Development
+Source is in [`source/`](source): `core.js` (analysis), `app.js` + `day.js` + `extras.js` + `focuser.js` + `mount.js` (UI), and `template.html`. Run `python3 source/build.py` to write `source/dist/`, then copy its files to the repo root to publish.
+Tests: `node source/test/run.js` covers the analysis core. The Playwright tests in `source/test/` use mock NINA servers, plus synthetic FITS files you generate locally.
