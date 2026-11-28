@@ -9,6 +9,7 @@ A browser-based collimation assistant for fast Newtonians (built around a Sky-Wa
 * **Field check** - focused-field coma centre (final collimation polish), tilt plate guidance, spacing diagnosis
 * **Daytime: focuser view** - secondary and primary checks from a focuser camera, against a saved known-good reference
 * **History** - every settled reading, check and calibration, with CSV/JSON export
+* **Backup & diagnostics** - export/restore everything the app stores; save a diagnostic bundle (recent frames as FITS + readings) for troubleshooting
 
 Designed for night use at the scope: a true red night theme, a big bolt/turn/direction instruction readable from the back of the tube, a full-screen glance view, spoken guidance, and keyboard shortcuts (Space, R, G, N, A, 1–7) for remote-desktop sessions. Demo mode never touches your saved data.
 
@@ -30,4 +31,4 @@ NINA's Advanced API runs on `http://localhost:1888`. Recent Chrome/Edge versions
 
 ## Development
 Source is in [`source/`](source): `core.js` (analysis), `app.js` + `day.js` + `extras.js` + `focuser.js` + `mount.js` (UI), and `template.html`. Run `python3 source/build.py` to write `source/dist/`, then copy its files to the repo root to publish.
-Tests: `node source/test/run.js` covers the analysis core. The Playwright tests in `source/test/` use mock NINA servers, plus synthetic FITS files you generate locally.
+Tests: `bash source/test/run_all.sh` builds the app, generates synthetic test data and runs every suite (analysis core in Node, plus Playwright UI tests against mock NINA servers). The same script runs on GitHub Actions for every push; the workflow also checks that the published files at the repo root match the source.

@@ -1,0 +1,5 @@
+source/dist/
+source/test/*.fits
+source/test/*.raw
+source/test/*.jpg
+__pycache__/

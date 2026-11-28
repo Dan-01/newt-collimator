@@ -1,0 +1,29 @@
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python packages
+        run: pip install numpy scipy astropy pillow playwright websockets
+      - name: Build, generate test data, run all suites
+        run: bash test/run_all.sh
+      - name: Published files match the source
+        run: |
+          strip() { sed -E 's/[0-9]{4}\.[0-9]{2}\.[0-9]{2}\+[0-9a-f]{7}/VERSION/g' "$1"; }
+          diff <(strip dist/Collimation-Assistant.html) <(strip ../Collimation-Assistant.html) > /dev/null \
+            || { echo "::error::Collimation-Assistant.html at the repo root is out of date – run source/build.py and copy dist/ to the root"; exit 1; }

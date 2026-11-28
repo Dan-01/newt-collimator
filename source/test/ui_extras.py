@@ -127,5 +127,7 @@ async def main():
         d = await dl.value; pth = await d.path(); print('csv lines:', len(open(pth).read().splitlines()))
         await pg.screenshot(path=OUT/'e4_history.png', full_page=True)
         await pg.click('#btnNight'); await pg.screenshot(path=OUT/'e5_night.png'); await pg.click('#btnNight')
-        print('ERRORS:', errs); await b.close()
+        real = [e for e in errs if 'CORS' not in e and 'ERR_FAILED' not in e]
+        print('ERRORS:', real); await b.close()
+        assert not real, real
 asyncio.run(main())

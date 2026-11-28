@@ -198,7 +198,7 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
 </head>
 <body>
 <header>
-  <h1>Collimation Assistant</h1>
+  <h1 title="Version __APP_VERSION__">Collimation Assistant</h1>
   <button id="btnConnect" title="Watch NINA's image folder (Edge/Chrome)">Folder</button>
   <button id="btnConnectApi" title="Fetch frames straight from NINA's Advanced API (any browser, or another device)">NINA API</button>
   <button id="btnReconnect" style="display:none"></button>
@@ -576,10 +576,28 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
     </div>
     <div id="histTable" style="margin-top:12px;max-height:60vh;overflow:auto"></div>
   </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Backup &amp; diagnostics</h2>
+    <div class="muted" id="backupStatus"></div>
+    <div class="row">
+      <button id="btnBackup" class="primary">Export everything…</button>
+      <input type="file" id="fileRestore" accept=".json" style="display:none"><button onclick="document.getElementById('fileRestore').click()">Restore from backup…</button>
+      <button id="btnDiag">Save diagnostic bundle…</button>
+    </div>
+    <div class="muted" style="margin-top:8px;font-size:15px">The diagnostic bundle is one .tar file with the last few frames (as FITS), the current readings, settings, calibrations and recent messages. If something misreads, send it over and it can be reproduced exactly. Frames inside can be played back with Collimate → More → Replay a folder.</div>
+  </div>
 </section>
 <!-- ============================================================ HELP -->
 <section id="tab-help" role="tabpanel" aria-labelledby="tabbtn-help">
   <div class="card help" style="max-width:900px">
+    <div class="muted" style="float:right">Version <span class="app-version"></span></div>
+    <h3>What's new</h3>
+    <ul>
+      <li><b>Backup &amp; diagnostics</b> (History tab): export or restore all your calibrations, references, history and settings; save a diagnostic bundle of recent frames and readings to send for troubleshooting.</li>
+      <li><b>Redesign for night use</b>: true red night theme, big bolt/turn/direction tile, glance view (<kbd>G</kbd>), keyboard shortcuts, Setup tab and session progress strip. Demo mode never saves anything.</li>
+      <li><b>NINA automation</b>: frames via the Advanced API (works in Firefox), automatic defocus/refocus with autofocus, mount recentring without plate solving.</li>
+      <li><b>Smarter readings</b>: ± uncertainty that adapts to the seeing, pinched-optics/astigmatism check, replay of saved frames.</li>
+    </ul>
     <h3>One-time setup</h3>
     <ol>
       <li>Open the app in <b>Microsoft Edge</b>, <b>Google Chrome</b> or <b>Firefox</b>. Edge/Chrome can watch NINA's image folder. Any browser, Firefox included, can use the <b>NINA API</b> option on the Setup tab, which fetches each frame straight from NINA's Advanced API plugin. That also works from a laptop or tablet on your home network: put the imaging PC's address in Settings → Host.</li>
@@ -631,6 +649,7 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
       <li><b>Drift chart</b> (Collimate tab): uses the altitude and temperature NINA writes into each FITS file, to show whether the primary shifts as the tube tilts or cools.</li>
       <li><b>Camera rotation</b>: if NINA writes the rotation angle into the FITS header (or you enter it in Settings), calibrations are rotated automatically when the camera is turned. If instructions start making things worse after a rotation, switch "Rotation direction" in Settings.</li>
       <li><b>History</b>: every settled reading, check and calibration is logged here, with CSV/JSON export.</li>
+      <li><b>Backup &amp; diagnostics</b> (History tab): <b>Export everything</b> saves all calibrations, references, history and settings to one file, which <b>Restore from backup</b> brings back (on this or another PC). Do this after a calibration session. <b>Save diagnostic bundle</b> packs the last few frames and readings into one file to send if something misreads.</li>
     </ul>
     <h3>Night mode and Demo</h3>
     <ul>

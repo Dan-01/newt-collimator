@@ -38,7 +38,7 @@ async def main():
                const pr = Core.prescribe(App.cal.J, m, {gain: App.settings.gain});
                pr.combo.forEach(c => { App.demo.off[0]+=App.demo.J[0][c.bolt]*c.turns; App.demo.off[1]+=App.demo.J[1][c.bolt]*c.turns; });
                document.getElementById('btnAdjusted').click(); return [Math.hypot(...m), Math.hypot(...App.demo.off)]; }''')
-            print('iter', k, 'measured %.3f true-after %.3f' % tuple(r))
+            print('iter', k, 'measured %.3f true-after %.3f' % tuple(r)); last_err = r[1]
             await pg.wait_for_timeout(6500)
         await pg.screenshot(path=OUT/'5_converged.png')
         print('advice:', (await pg.inner_text('#advice'))[:120].replace('\n',' '))

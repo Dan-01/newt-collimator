@@ -40,4 +40,5 @@ async def main():
         await pg.wait_for_timeout(4000)
         print('replay:', await pg.inner_text('#replayText'), '| frames', await pg.evaluate('App.frames'), '|', await pg.inner_text('#statusText'))
         print('ERRORS', errs); await b.close()
+        assert not errs, errs
 asyncio.run(main())

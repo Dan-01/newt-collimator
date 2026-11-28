@@ -9,7 +9,7 @@ TEST_HOOK = """
 })();
 """
 
-T = Path(__file__).parent; OUT = Path('/tmp/shots')
+T = Path(__file__).parent; OUT = Path('/tmp/shots'); OUT.mkdir(exist_ok=True)
 URL = (T.parent / 'dist/Collimation-Assistant.html').resolve().as_uri()
 JS_FOLLOW = '''(key) => { const D=Day.D, h=D.hist; if(!h.length) return null;
   const m=[0,0]; h.forEach(v=>{m[0]+=v[key][0];m[1]+=v[key][1]}); m[0]/=h.length; m[1]/=h.length;
@@ -61,7 +61,9 @@ async def main():
         await pg.screenshot(path=OUT/'d2_done.png', full_page=True)
         # photo still works
         await pg.click('#btnDayCam')
-        await pg.set_input_files('#fileSec', '/home/claude/newt-collimator/tests/focuser_view.jpg'); await pg.wait_for_timeout(1500)
+        photo = T / 'focuser_view.jpg'
+        if photo.exists(): await pg.set_input_files('#fileSec', str(photo)); await pg.wait_for_timeout(1500)
         await pg.screenshot(path=OUT/'d3_photo.png')
         print('ERRORS:', errs); await b.close()
+        assert not errs, errs
 asyncio.run(main())

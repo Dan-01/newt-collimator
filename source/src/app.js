@@ -254,6 +254,7 @@
   function handleFrame(img, name) {
     frameArrived();
     S.lastFrameT = Date.now();
+    rememberFrame(img, name);
     if (S.fieldLive) return fieldFrame(img, name);
     const res = analyse(img);
     S.last = { img, res, name };
@@ -681,6 +682,6 @@
   dropZone("dropSec", (f) => dayFromFile(f));
 
   // ------------------------------------------------------------------ init
-  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount(); initUX(); setNight(isNight());
+  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount(); initUX(); initMaint(); setNight(isNight());
   window.addEventListener("resize", () => {});
 })();

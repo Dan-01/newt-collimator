@@ -198,7 +198,7 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
 </head>
 <body>
 <header>
-  <h1>Collimation Assistant</h1>
+  <h1 title="Version 2026.11.28+73a6ad2">Collimation Assistant</h1>
   <button id="btnConnect" title="Watch NINA's image folder (Edge/Chrome)">Folder</button>
   <button id="btnConnectApi" title="Fetch frames straight from NINA's Advanced API (any browser, or another device)">NINA API</button>
   <button id="btnReconnect" style="display:none"></button>
@@ -576,10 +576,28 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
     </div>
     <div id="histTable" style="margin-top:12px;max-height:60vh;overflow:auto"></div>
   </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Backup &amp; diagnostics</h2>
+    <div class="muted" id="backupStatus"></div>
+    <div class="row">
+      <button id="btnBackup" class="primary">Export everything…</button>
+      <input type="file" id="fileRestore" accept=".json" style="display:none"><button onclick="document.getElementById('fileRestore').click()">Restore from backup…</button>
+      <button id="btnDiag">Save diagnostic bundle…</button>
+    </div>
+    <div class="muted" style="margin-top:8px;font-size:15px">The diagnostic bundle is one .tar file with the last few frames (as FITS), the current readings, settings, calibrations and recent messages. If something misreads, send it over and it can be reproduced exactly. Frames inside can be played back with Collimate → More → Replay a folder.</div>
+  </div>
 </section>
 <!-- ============================================================ HELP -->
 <section id="tab-help" role="tabpanel" aria-labelledby="tabbtn-help">
   <div class="card help" style="max-width:900px">
+    <div class="muted" style="float:right">Version <span class="app-version"></span></div>
+    <h3>What's new</h3>
+    <ul>
+      <li><b>Backup &amp; diagnostics</b> (History tab): export or restore all your calibrations, references, history and settings; save a diagnostic bundle of recent frames and readings to send for troubleshooting.</li>
+      <li><b>Redesign for night use</b>: true red night theme, big bolt/turn/direction tile, glance view (<kbd>G</kbd>), keyboard shortcuts, Setup tab and session progress strip. Demo mode never saves anything.</li>
+      <li><b>NINA automation</b>: frames via the Advanced API (works in Firefox), automatic defocus/refocus with autofocus, mount recentring without plate solving.</li>
+      <li><b>Smarter readings</b>: ± uncertainty that adapts to the seeing, pinched-optics/astigmatism check, replay of saved frames.</li>
+    </ul>
     <h3>One-time setup</h3>
     <ol>
       <li>Open the app in <b>Microsoft Edge</b>, <b>Google Chrome</b> or <b>Firefox</b>. Edge/Chrome can watch NINA's image folder. Any browser, Firefox included, can use the <b>NINA API</b> option on the Setup tab, which fetches each frame straight from NINA's Advanced API plugin. That also works from a laptop or tablet on your home network: put the imaging PC's address in Settings → Host.</li>
@@ -631,6 +649,7 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
       <li><b>Drift chart</b> (Collimate tab): uses the altitude and temperature NINA writes into each FITS file, to show whether the primary shifts as the tube tilts or cools.</li>
       <li><b>Camera rotation</b>: if NINA writes the rotation angle into the FITS header (or you enter it in Settings), calibrations are rotated automatically when the camera is turned. If instructions start making things worse after a rotation, switch "Rotation direction" in Settings.</li>
       <li><b>History</b>: every settled reading, check and calibration is logged here, with CSV/JSON export.</li>
+      <li><b>Backup &amp; diagnostics</b> (History tab): <b>Export everything</b> saves all calibrations, references, history and settings to one file, which <b>Restore from backup</b> brings back (on this or another PC). Do this after a calibration session. <b>Save diagnostic bundle</b> packs the last few frames and readings into one file to send if something misreads.</li>
     </ul>
     <h3>Night mode and Demo</h3>
     <ul>
@@ -1758,6 +1777,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function handleFrame(img, name) {
     frameArrived();
     S.lastFrameT = Date.now();
+    rememberFrame(img, name);
     if (S.fieldLive) return fieldFrame(img, name);
     const res = analyse(img);
     S.last = { img, res, name };
@@ -3581,6 +3601,116 @@ if (typeof module !== "undefined") module.exports = Core;
     showTab("setup");
   }
 
+  // ================================================================== backup, diagnostics, version
+  const APP_VERSION = "2026.11.28+73a6ad2";
+  const enc = new TextEncoder();
+
+  // --- keep the last few frames in memory so a diagnostic bundle can include them
+  S.frameRing = { donut: [], field: [] };
+  function rememberFrame(img, name) {
+    const kind = S.fieldLive ? "field" : "donut", ring = S.frameRing[kind];
+    ring.push({ img, name, t: Date.now() });
+    while (ring.length > (kind === "donut" ? 3 : 1)) ring.shift();
+  }
+
+  // --- minimal FITS writer (16-bit, as NINA saves) so frames round-trip through Replay
+  function fitsBytes(img) {
+    const cards = [], card = (k, v, c = "") => {
+      const val = typeof v === "boolean" ? (v ? "T" : "F").padStart(20) : typeof v === "string" ? `'${v.replace(/'/g, "''").slice(0, 60)}'`.padEnd(20) : String(v).padStart(20);
+      cards.push((k.padEnd(8) + "= " + val + (c ? " / " + c : "")).slice(0, 80).padEnd(80));
+    };
+    card("SIMPLE", true); card("BITPIX", 16); card("NAXIS", 2); card("NAXIS1", img.w); card("NAXIS2", img.h);
+    card("BZERO", 32768); card("BSCALE", 1);
+    const skip = /^(SIMPLE|BITPIX|NAXIS\d*|BZERO|BSCALE|EXTEND|END|COMMENT|HISTORY)$/;
+    for (const [k, v] of Object.entries(img.hdr || {})) if (!skip.test(k) && k.length <= 8 && (typeof v === "number" || typeof v === "string")) card(k, v);
+    card("CREATOR", "Collimation Assistant " + APP_VERSION);
+    cards.push("END".padEnd(80));
+    while (cards.length % 36) cards.push(" ".repeat(80));
+    const head = enc.encode(cards.join("")), n = img.w * img.h;
+    const dataLen = Math.ceil((n * 2) / 2880) * 2880, out = new Uint8Array(head.length + dataLen), dv = new DataView(out.buffer, head.length);
+    out.set(head, 0);
+    for (let i = 0; i < n; i++) dv.setInt16(i * 2, Math.max(0, Math.min(65535, Math.round(img.data[i]))) - 32768, false);
+    return out;
+  }
+
+  // --- tiny tar writer: one downloadable file holding frames + JSON
+  function tar(files) {
+    const blocks = [];
+    for (const { name, bytes } of files) {
+      const h = new Uint8Array(512), put = (s, off) => h.set(enc.encode(s), off);
+      put(name.slice(0, 99), 0); put("0000644\0", 100); put("0000000\0", 108); put("0000000\0", 116);
+      put(bytes.length.toString(8).padStart(11, "0") + "\0", 124);
+      put(Math.floor(Date.now() / 1000).toString(8).padStart(11, "0") + "\0", 136);
+      put("        ", 148); put("0", 156); put("ustar\0", 257); put("00", 263);
+      let sum = 0; for (const b of h) sum += b;
+      put(sum.toString(8).padStart(6, "0") + "\0 ", 148);
+      blocks.push(h, bytes, new Uint8Array((512 - (bytes.length % 512)) % 512));
+    }
+    blocks.push(new Uint8Array(1024));
+    return new Blob(blocks, { type: "application/x-tar" });
+  }
+  const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  function saveBlob(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+  const strip = (o) => JSON.parse(JSON.stringify(o ?? null, (k, v) => (v instanceof Float32Array || v instanceof Uint8Array || ["crop", "thumb", "img", "data", "timer", "stream", "video"].includes(k) ? undefined : v)));
+
+  function allStored() {
+    const out = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("collim.")) out[k] = localStorage.getItem(k); }
+    return out;
+  }
+
+  // --- diagnostic bundle
+  function diagnosticBundle() {
+    const files = [], diag = {
+      app: APP_VERSION, saved: new Date().toISOString(), userAgent: navigator.userAgent, page: location.protocol,
+      source: { folder: S.dir?.name ?? null, api: !!S.x?.api?.on, ninaMode: S.x?.nina?.mode ?? null, demo: !!S.demo, replaying: !!S.replaying, fieldLive: !!S.fieldLive },
+      settings: S.settings, calibrations: { star: S.cal, coma: S.x?.comaCal, tilt: S.x?.tiltCal, daySecondary: S.day?.cal?.sec, dayPrimary: S.day?.cal?.pri, dayReference: S.day?.ref, mount: window.Mount?.M?.cal ?? null },
+      lastDonut: strip(S.last?.res), averaging: { hist: S.hist, effN: effN(), recent: S.recent }, series: (S.series || []).slice(-200),
+      field: { coma: S.x?.coma, tilt: S.x?.tilt }, day: strip(S.day?.last?.r), focuser: strip(S.focus), mount: strip(window.Mount?.M),
+      messages: S.messages, history: (S.x?.history || []).slice(-300), frames: [],
+    };
+    for (const kind of ["donut", "field"]) for (const f of S.frameRing[kind]) {
+      const name = `frames/${kind}_${new Date(f.t).toISOString().slice(11, 19).replace(/:/g, "")}_${(f.name || "frame").replace(/[^\w.-]/g, "_").replace(/\.(fits?|fts)$/i, "")}.fits`;
+      files.push({ name, bytes: fitsBytes(f.img) }); diag.frames.push(name);
+    }
+    files.unshift({ name: "diagnostics.json", bytes: enc.encode(JSON.stringify(diag, null, 1)) });
+    files.push({ name: "README.txt", bytes: enc.encode("Collimation Assistant diagnostic bundle.\nframes/ can be played back with Collimate → More → Replay a folder (extract the .tar first).\n") });
+    saveBlob(tar(files), `collimation-diagnostics-${stamp()}.tar`);
+    toast(`Diagnostic bundle saved (${diag.frames.length} frame${diag.frames.length === 1 ? "" : "s"}).`);
+  }
+
+  // --- full backup / restore of everything the app stores in this browser
+  function exportAll() {
+    const data = { app: "collimation-assistant", version: APP_VERSION, saved: new Date().toISOString(), storage: allStored() };
+    saveBlob(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }), `collimation-backup-${stamp()}.json`);
+    store.set("lastBackup", Date.now()); renderBackupStatus();
+  }
+  async function importAll(file) {
+    let data;
+    try { data = JSON.parse(await file.text()); if (data.app !== "collimation-assistant" || !data.storage) throw new Error("not a Collimation Assistant backup"); }
+    catch (err) { toast("Restore failed: " + err.message, 8000, true); return; }
+    const keys = Object.keys(data.storage).filter((k) => k.startsWith("collim."));
+    if (!await askConfirm(`Restore ${keys.length} saved items from ${new Date(data.saved).toLocaleString()} (version ${data.version})?\nThis replaces the calibrations, references, history and settings in this browser. The page reloads afterwards.`, "Restore", true)) return;
+    if (S.demo) stopDemo();
+    for (const k of Object.keys(allStored())) localStorage.removeItem(k);
+    for (const k of keys) localStorage.setItem(k, data.storage[k]);
+    location.reload();
+  }
+  function renderBackupStatus() {
+    const t = store.get("lastBackup", null);
+    $("backupStatus").textContent = (t ? `Last backup ${new Date(t).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}.` : "Not backed up yet.") +
+      " Calibrations and history live only in this browser – clearing browser data or moving PC would lose them.";
+  }
+
+  function initMaint() {
+    $("btnBackup").onclick = exportAll;
+    $("fileRestore").onchange = (e) => { if (e.target.files[0]) importAll(e.target.files[0]); e.target.value = ""; };
+    $("btnDiag").onclick = diagnosticBundle;
+    document.querySelectorAll(".app-version").forEach((el) => (el.textContent = APP_VERSION));
+    renderBackupStatus();
+  }
+  window.Maint = { fitsBytes, tar, diagnosticBundle, exportAll, allStored, APP_VERSION };
+
   // drag & drop
   function dropZone(id, handler) {
     const z = $(id);
@@ -3592,7 +3722,7 @@ if (typeof module !== "undefined") module.exports = Core;
   dropZone("dropSec", (f) => dayFromFile(f));
 
   // ------------------------------------------------------------------ init
-  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount(); initUX(); setNight(isNight());
+  renderCalTable(); renderCollimate(); renderWizard(); renderDay(); renderDayWizard(); initExtras(); initFocuser(); initMount(); initUX(); initMaint(); setNight(isNight());
   window.addEventListener("resize", () => {});
 })();
 
