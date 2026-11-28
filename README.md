@@ -1,22 +1,23 @@
 # Newtonian Collimation Assistant
 
-A browser-based collimation assistant for fast Newtonians, built around a Sky-Watcher Quattro 150P + 0.86x coma corrector and a ToupTek ATR585M, working alongside [N.I.N.A.](https://nighttime-imaging.eu/)
+A browser-based collimation assistant for fast Newtonians (built around a Sky-Watcher Quattro 150P + ToupTek ATR585M), working alongside NINA.
 
-**Use it:** https://dan-01.github.io/newt-collimator/ (Edge or Chrome; installable, works offline)
-or download [`Collimation-Assistant.html`](Collimation-Assistant.html) and open it directly. The single file is the most reliable option for NINA control.
-
-## Features
-- **Collimate**: live defocused-star analysis of frames NINA saves, with bolt-by-bolt instructions after a one-time calibration, spoken guidance and proximity beeps
-- **NINA control**: triggers exposures through the NINA *Advanced API* plugin
-- **Lock-screw check**: measures before and after tightening the locks
-- **Drift**: collimation versus altitude and temperature, from FITS headers
-- **Field check**: star size and elongation map, tilt and spacing diagnosis, focused-field coma-centre collimation, tilt-plate guidance
-- **Daytime: focuser view**: secondary and primary checks from a focuser camera, against a saved known-good reference
-- **History**: every settled reading, check and calibration, with CSV/JSON export
-- Rotation-aware calibrations, red night mode, demo/simulation modes
+* **Collimate** - live defocused-star analysis with bolt-by-bolt instructions, spoken guidance and proximity beeps
+* **Calibrate bolts** - learns how each primary bolt moves the shadow
+* **Field check** - focused-field coma centre (final collimation polish), tilt plate guidance, spacing diagnosis
+* **Daytime: focuser view** - secondary and primary checks from a focuser camera, against a saved known-good reference
+* **History** - every settled reading, check and calibration, with CSV/JSON export
 
 Everything runs locally in the browser; nothing is uploaded.
 
-## Development
-Source is in [`source/`](source). `python3 source/build.py` writes `source/dist/` (the single file plus the web-app files). Copy those to the repo root to publish.
-Tests: `node source/test/run.js` (analysis core); the Playwright UI tests in `source/test/` need synthetic FITS files generated locally.
+## Use
+Open the page in Microsoft Edge or Google Chrome. To install it as an app, choose *Install* (the icon in the address bar, or the menu: *Apps → Install this site as an app*).
+It works offline once installed.
+
+## Hosting on GitHub Pages
+1. Create a repository (e.g. `newt-collimator`) and upload these files to its root.
+2. *Settings → Pages → Build and deployment*: Source **Deploy from a branch**, branch **main**, folder **/ (root)**.
+3. The app appears at `https://<user>.github.io/newt-collimator/`.
+
+## NINA control from the hosted version
+NINA's Advanced API runs on `http://localhost:1888`. Recent Chrome/Edge versions ask for permission before a website can talk to devices on your local network; allow it when prompted. If it's blocked, use the downloaded single-file version (open the HTML file directly) for NINA control.

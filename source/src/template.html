@@ -39,7 +39,7 @@ section.active{display:block}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .card h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
 canvas{display:block;width:100%;background:#000;border-radius:10px}
-#donutCanvas,#secCanvas{width:auto;max-width:100%;max-height:calc(100vh - 250px);margin:auto}
+#donutCanvas,#secCanvas,#calDonutCanvas{width:auto;max-width:100%;max-height:calc(100vh - 250px);margin:auto}
 .bignum{font-size:76px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .bignum small{font-size:26px;color:var(--muted);font-weight:500}
 .verdict{font-size:24px;font-weight:600;margin-top:6px}
@@ -161,7 +161,19 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 <!-- ============================================================ CALIBRATE -->
 <section id="tab-calibrate">
   <div class="grid">
+    <div>
     <div class="card">
+      <h2>Live view</h2>
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start">
+        <canvas id="calDonutCanvas" width="600" height="600"></canvas>
+        <div>
+          <canvas id="calPosCanvas" width="400" height="260"></canvas>
+          <div id="calPosText" style="margin-top:10px;font-size:19px"></div>
+          <div class="muted" style="margin-top:6px;font-size:15px">Whole frame: keep the star inside the green circle around the centre cross.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
       <h2>Label your primary bolts</h2>
       <svg viewBox="0 0 400 410" style="width:100%;max-width:440px;display:block;margin:auto">
         <circle cx="200" cy="210" r="160" fill="#141821" stroke="#2a3044" stroke-width="4"/>
@@ -179,6 +191,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <text x="200" y="382" fill="#8d95a8" font-size="15" text-anchor="middle">Viewed from behind the mirror</text><text x="200" y="400" fill="#8d95a8" font-size="15" text-anchor="middle">A nearest the focuser, then clockwise</text>
       </svg>
       <p class="muted">Put a bit of tape with A, B, C on the three collimation bolts (not the locking screws). Back the locking screws off slightly before you start. "Clockwise" always means as seen from behind the mirror.</p>
+    </div>
     </div>
     <div class="card">
       <h2>Calibration wizard</h2>

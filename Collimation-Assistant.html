@@ -39,7 +39,7 @@ section.active{display:block}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .card h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
 canvas{display:block;width:100%;background:#000;border-radius:10px}
-#donutCanvas,#secCanvas{width:auto;max-width:100%;max-height:calc(100vh - 250px);margin:auto}
+#donutCanvas,#secCanvas,#calDonutCanvas{width:auto;max-width:100%;max-height:calc(100vh - 250px);margin:auto}
 .bignum{font-size:76px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .bignum small{font-size:26px;color:var(--muted);font-weight:500}
 .verdict{font-size:24px;font-weight:600;margin-top:6px}
@@ -161,7 +161,19 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 <!-- ============================================================ CALIBRATE -->
 <section id="tab-calibrate">
   <div class="grid">
+    <div>
     <div class="card">
+      <h2>Live view</h2>
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start">
+        <canvas id="calDonutCanvas" width="600" height="600"></canvas>
+        <div>
+          <canvas id="calPosCanvas" width="400" height="260"></canvas>
+          <div id="calPosText" style="margin-top:10px;font-size:19px"></div>
+          <div class="muted" style="margin-top:6px;font-size:15px">Whole frame: keep the star inside the green circle around the centre cross.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
       <h2>Label your primary bolts</h2>
       <svg viewBox="0 0 400 410" style="width:100%;max-width:440px;display:block;margin:auto">
         <circle cx="200" cy="210" r="160" fill="#141821" stroke="#2a3044" stroke-width="4"/>
@@ -179,6 +191,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
         <text x="200" y="382" fill="#8d95a8" font-size="15" text-anchor="middle">Viewed from behind the mirror</text><text x="200" y="400" fill="#8d95a8" font-size="15" text-anchor="middle">A nearest the focuser, then clockwise</text>
       </svg>
       <p class="muted">Put a bit of tape with A, B, C on the three collimation bolts (not the locking screws). Back the locking screws off slightly before you start. "Clockwise" always means as seen from behind the mirror.</p>
+    </div>
     </div>
     <div class="card">
       <h2>Calibration wizard</h2>
@@ -1288,8 +1301,8 @@ if (typeof module !== "undefined") module.exports = Core;
     lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
   }
 
-  function drawDonut(res) {
-    const cv = $("donutCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  function drawDonut(res, canvasId = "donutCanvas") {
+    const cv = $(canvasId), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     if (!res) return;
     if (!res.crop) {
@@ -1317,6 +1330,30 @@ if (typeof module !== "undefined") module.exports = Core;
     ctx.fillText(`This frame: ${pct(res.offsetFrac)} %   ·   arrow ×${g}`, 12, H - 14);
   }
 
+  // whole-frame map: where the star sits relative to the centre (for recentring)
+  function drawStarPosition() {
+    const cv = $("calPosCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const L = S.last, txt = $("calPosText");
+    if (!L) { txt.textContent = "Waiting for frames…"; return; }
+    const iw = L.img.w, ih = L.img.h, s = Math.min((W - 20) / iw, (H - 20) / ih);
+    const ox = (W - iw * s) / 2, oy = (H - ih * s) / 2, cx = ox + (iw * s) / 2, cy = oy + (ih * s) / 2;
+    ctx.strokeStyle = "#2a3044"; ctx.lineWidth = 2; ctx.strokeRect(ox, oy, iw * s, ih * s);
+    // same tolerance the analysis uses: 10 % of the frame width/height
+    ctx.strokeStyle = "#3ecf8e"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.ellipse(cx, cy, 0.1 * iw * s, 0.1 * ih * s, 0, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = "#3fd5e6"; ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12); ctx.stroke();
+    const o = L.res.outer;
+    if (!o) { txt.innerHTML = `<span class="warn">No star found</span>`; return; }
+    const sx = ox + o.cx * s, sy = oy + o.cy * s, dx = o.cx - iw / 2, dy = o.cy - ih / 2;
+    const off = Math.hypot(dx / iw, dy / ih) > 0.1;
+    if (off) drawArrow(ctx, sx, sy, sx + (cx - sx) * 0.85, sy + (cy - sy) * 0.85, "#ffe14a");
+    ctx.fillStyle = off ? "#ff9d3b" : "#3ecf8e"; ctx.beginPath(); ctx.arc(sx, sy, Math.max(6, o.r * s), 0, 2 * Math.PI); ctx.fill();
+    const dist = Math.round(Math.hypot(dx, dy));
+    const dir = `${dy < -20 ? "up" : dy > 20 ? "down" : ""}${Math.abs(dy) > 20 && Math.abs(dx) > 20 ? " and " : ""}${dx < -20 ? "left" : dx > 20 ? "right" : ""}`;
+    txt.innerHTML = off ? `<span class="warn">Off-centre by ${dist} px</span><br><span class="muted">Star sits ${dir} of centre; move it along the yellow arrow.</span>`
+                        : `<span class="l3">Centred</span> <span class="muted">(${dist} px from centre)</span>`;
+  }
+  document.querySelector('nav button[data-tab="calibrate"]').addEventListener("click", () => { if (S.last) { drawDonut(S.last.res, "calDonutCanvas"); drawStarPosition(); } });
   function drawHistory() {
     const cv = $("histCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -1361,6 +1398,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function renderCollimate() {
     const L = S.last, res = L?.res;
     drawDonut(res); drawHistory();
+    if ($("tab-calibrate").classList.contains("active")) { drawDonut(res, "calDonutCanvas"); drawStarPosition(); }
     const N = S.settings.average, n = S.hist.length;
     const warns = [];
     if (res?.ok) {

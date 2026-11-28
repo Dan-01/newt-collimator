@@ -99,8 +99,8 @@
     lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
   }
 
-  function drawDonut(res) {
-    const cv = $("donutCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  function drawDonut(res, canvasId = "donutCanvas") {
+    const cv = $(canvasId), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     if (!res) return;
     if (!res.crop) {
@@ -128,6 +128,30 @@
     ctx.fillText(`This frame: ${pct(res.offsetFrac)} %   ·   arrow ×${g}`, 12, H - 14);
   }
 
+  // whole-frame map: where the star sits relative to the centre (for recentring)
+  function drawStarPosition() {
+    const cv = $("calPosCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const L = S.last, txt = $("calPosText");
+    if (!L) { txt.textContent = "Waiting for frames…"; return; }
+    const iw = L.img.w, ih = L.img.h, s = Math.min((W - 20) / iw, (H - 20) / ih);
+    const ox = (W - iw * s) / 2, oy = (H - ih * s) / 2, cx = ox + (iw * s) / 2, cy = oy + (ih * s) / 2;
+    ctx.strokeStyle = "#2a3044"; ctx.lineWidth = 2; ctx.strokeRect(ox, oy, iw * s, ih * s);
+    // same tolerance the analysis uses: 10 % of the frame width/height
+    ctx.strokeStyle = "#3ecf8e"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.ellipse(cx, cy, 0.1 * iw * s, 0.1 * ih * s, 0, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = "#3fd5e6"; ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12); ctx.stroke();
+    const o = L.res.outer;
+    if (!o) { txt.innerHTML = `<span class="warn">No star found</span>`; return; }
+    const sx = ox + o.cx * s, sy = oy + o.cy * s, dx = o.cx - iw / 2, dy = o.cy - ih / 2;
+    const off = Math.hypot(dx / iw, dy / ih) > 0.1;
+    if (off) drawArrow(ctx, sx, sy, sx + (cx - sx) * 0.85, sy + (cy - sy) * 0.85, "#ffe14a");
+    ctx.fillStyle = off ? "#ff9d3b" : "#3ecf8e"; ctx.beginPath(); ctx.arc(sx, sy, Math.max(6, o.r * s), 0, 2 * Math.PI); ctx.fill();
+    const dist = Math.round(Math.hypot(dx, dy));
+    const dir = `${dy < -20 ? "up" : dy > 20 ? "down" : ""}${Math.abs(dy) > 20 && Math.abs(dx) > 20 ? " and " : ""}${dx < -20 ? "left" : dx > 20 ? "right" : ""}`;
+    txt.innerHTML = off ? `<span class="warn">Off-centre by ${dist} px</span><br><span class="muted">Star sits ${dir} of centre; move it along the yellow arrow.</span>`
+                        : `<span class="l3">Centred</span> <span class="muted">(${dist} px from centre)</span>`;
+  }
+  document.querySelector('nav button[data-tab="calibrate"]').addEventListener("click", () => { if (S.last) { drawDonut(S.last.res, "calDonutCanvas"); drawStarPosition(); } });
   function drawHistory() {
     const cv = $("histCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -172,6 +196,7 @@
   function renderCollimate() {
     const L = S.last, res = L?.res;
     drawDonut(res); drawHistory();
+    if ($("tab-calibrate").classList.contains("active")) { drawDonut(res, "calDonutCanvas"); drawStarPosition(); }
     const N = S.settings.average, n = S.hist.length;
     const warns = [];
     if (res?.ok) {
