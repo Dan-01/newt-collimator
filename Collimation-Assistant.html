@@ -198,7 +198,7 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
 </head>
 <body>
 <header>
-  <h1 title="Version 2026.11.28+73a6ad2">Collimation Assistant</h1>
+  <h1 title="Version 2026.11.29+43c42e5">Collimation Assistant</h1>
   <button id="btnConnect" title="Watch NINA's image folder (Edge/Chrome)">Folder</button>
   <button id="btnConnectApi" title="Fetch frames straight from NINA's Advanced API (any browser, or another device)">NINA API</button>
   <button id="btnReconnect" style="display:none"></button>
@@ -389,14 +389,16 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
         <text x="200" y="31" font-size="15" text-anchor="middle" style="fill:var(--text)">focuser</text>
         <line x1="200" y1="42" x2="200" y2="62" stroke-width="2" style="stroke:var(--accent)"/>
         <g font-size="28" font-weight="700" text-anchor="middle" style="fill:var(--bg)">
-          <circle cx="200" cy="90" r="26" style="fill:var(--text)"/><text x="200" y="100">A</text>
-          <circle cx="304" cy="270" r="26" style="fill:var(--text)"/><text x="304" y="280">B</text>
-          <circle cx="96" cy="270" r="26" style="fill:var(--text)"/><text x="96" y="280">C</text>
+          <g class="bolt" data-set="primary" data-i="0" data-cx="200" data-cy="210" data-r="120" data-dy="10"><circle r="26" style="fill:var(--text)"/><text>A</text></g>
+          <g class="bolt" data-set="primary" data-i="1" data-cx="200" data-cy="210" data-r="120" data-dy="10"><circle r="26" style="fill:var(--text)"/><text>B</text></g>
+          <g class="bolt" data-set="primary" data-i="2" data-cx="200" data-cy="210" data-r="120" data-dy="10"><circle r="26" style="fill:var(--text)"/><text>C</text></g>
         </g>
         <path d="M 260 110 A 140 140 0 0 1 320 200" fill="none" stroke-width="3" marker-end="url(#ah)" style="stroke:var(--muted)"/>
         <defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
-        <text x="200" y="382" font-size="15" text-anchor="middle" style="fill:var(--muted)">Viewed from behind the mirror</text><text x="200" y="400" font-size="15" text-anchor="middle" style="fill:var(--muted)">A nearest the focuser, then clockwise</text>
+        <text x="200" y="382" font-size="15" text-anchor="middle" style="fill:var(--muted)">Viewed from behind the mirror</text><text x="200" y="400" font-size="15" text-anchor="middle" style="fill:var(--muted)" class="layout-caption" data-set="primary" data-first="A"></text>
       </svg>
+      <div class="row layout-pick" data-set="primary" role="radiogroup" aria-label="Where is bolt A?"><span class="muted">Bolt A is</span>
+        <button class="toggle" data-pos="top" role="radio">by the focuser</button><button class="toggle" data-pos="bottom" role="radio">opposite the focuser</button></div>
       <p class="muted">Put a bit of tape with A, B, C on the three collimation bolts (not the locking screws). Back the locking screws off slightly before you start. "Clockwise" always means as seen from behind the mirror.</p>
     </div>
     </div>
@@ -520,26 +522,31 @@ dialog input.invalid{border-color:var(--bad);outline:2px solid var(--bad)}
         <g transform="translate(125,130)">
           <ellipse rx="70" ry="95" stroke-width="4" style="fill:var(--panel);stroke:var(--line)"/>
           <circle r="9" style="fill:var(--muted)"/>
+          <text y="-104" font-size="12" text-anchor="middle" style="fill:var(--accent)">▲ focuser side</text>
           <g font-size="22" font-weight="700" text-anchor="middle" style="fill:var(--bg)">
-            <circle cx="0" cy="-60" r="18" style="fill:var(--text)"/><text x="0" y="-52">1</text>
-            <circle cx="52" cy="30" r="18" style="fill:var(--text)"/><text x="52" y="38">2</text>
-            <circle cx="-52" cy="30" r="18" style="fill:var(--text)"/><text x="-52" y="38">3</text>
+            <g class="bolt" data-set="secondary" data-i="0" data-cx="0" data-cy="0" data-r="60" data-dy="8"><circle r="18" style="fill:var(--text)"/><text>1</text></g>
+            <g class="bolt" data-set="secondary" data-i="1" data-cx="0" data-cy="0" data-r="60" data-dy="8"><circle r="18" style="fill:var(--text)"/><text>2</text></g>
+            <g class="bolt" data-set="secondary" data-i="2" data-cx="0" data-cy="0" data-r="60" data-dy="8"><circle r="18" style="fill:var(--text)"/><text>3</text></g>
           </g>
           <text y="125" font-size="15" text-anchor="middle" style="fill:var(--text)">Secondary (front view)</text>
-          <text y="144" font-size="13" text-anchor="middle" style="fill:var(--muted)">1 nearest focuser, then clockwise</text>
+          <text y="144" font-size="13" text-anchor="middle" style="fill:var(--muted)" class="layout-caption" data-set="secondary" data-first="1"></text>
           <text y="162" font-size="13" text-anchor="middle" style="fill:var(--muted)">grey dot = centre bolt</text>
         </g>
         <g transform="translate(355,130)">
           <circle r="85" stroke-width="4" style="fill:var(--panel);stroke:var(--line)"/>
           <g font-size="22" font-weight="700" text-anchor="middle" style="fill:var(--bg)">
-            <circle cx="0" cy="-60" r="18" style="fill:var(--text)"/><text x="0" y="-52">A</text>
-            <circle cx="52" cy="30" r="18" style="fill:var(--text)"/><text x="52" y="38">B</text>
-            <circle cx="-52" cy="30" r="18" style="fill:var(--text)"/><text x="-52" y="38">C</text>
+            <g class="bolt" data-set="primary" data-i="0" data-cx="0" data-cy="0" data-r="60" data-dy="8"><circle r="18" style="fill:var(--text)"/><text>A</text></g>
+            <g class="bolt" data-set="primary" data-i="1" data-cx="0" data-cy="0" data-r="60" data-dy="8"><circle r="18" style="fill:var(--text)"/><text>B</text></g>
+            <g class="bolt" data-set="primary" data-i="2" data-cx="0" data-cy="0" data-r="60" data-dy="8"><circle r="18" style="fill:var(--text)"/><text>C</text></g>
           </g>
           <text y="125" font-size="15" text-anchor="middle" style="fill:var(--text)">Primary (from behind)</text>
           <text y="144" font-size="13" text-anchor="middle" style="fill:var(--muted)">same labels as the star tab</text>
         </g>
       </svg>
+      <div class="row layout-pick" data-set="secondary" role="radiogroup" aria-label="Where is secondary screw 1?"><span class="muted">Secondary screw 1 is</span>
+        <button class="toggle" data-pos="top" role="radio">on the focuser side</button><button class="toggle" data-pos="bottom" role="radio">opposite the focuser</button></div>
+      <div class="row layout-pick" data-set="primary" role="radiogroup" aria-label="Where is bolt A?"><span class="muted">Primary bolt A is</span>
+        <button class="toggle" data-pos="top" role="radio">by the focuser</button><button class="toggle" data-pos="bottom" role="radio">opposite the focuser</button></div>
       <p class="muted">Secondary tilt screws push the holder, while the centre bolt pulls it back. To tilt it, always <b>loosen first, then tighten</b>. The app lists its moves in that order. Leave the centre bolt alone unless the outline itself is off-centre.</p>
     </div>
     <div class="card">
@@ -3562,6 +3569,24 @@ if (typeof module !== "undefined") module.exports = Core;
     else if (/^[1-7]$/.test(k)) { const tb = tabButtons()[+k - 1]; if (tb) showTab(tb.dataset.tab); }
   });
 
+  // --- screw/bolt diagrams that match the user's scope (first screw by or opposite the focuser)
+  function renderLayouts() {
+    const L = store.get("layout", { primary: "top", secondary: "top" });
+    document.querySelectorAll("g.bolt").forEach((g) => {
+      const start = L[g.dataset.set] === "bottom" ? 90 : -90, a = ((start + 120 * +g.dataset.i) * Math.PI) / 180; // clockwise on screen
+      const x = +g.dataset.cx + +g.dataset.r * Math.cos(a), y = +g.dataset.cy + +g.dataset.r * Math.sin(a);
+      g.querySelector("circle").setAttribute("cx", x.toFixed(1)); g.querySelector("circle").setAttribute("cy", y.toFixed(1));
+      const t = g.querySelector("text"); t.setAttribute("x", x.toFixed(1)); t.setAttribute("y", (y + +g.dataset.dy).toFixed(1));
+    });
+    document.querySelectorAll(".layout-caption").forEach((t) => {
+      t.textContent = `${t.dataset.first} ${L[t.dataset.set] === "bottom" ? "opposite the focuser" : t.dataset.set === "primary" ? "nearest the focuser" : "on the focuser side"}, then clockwise`;
+    });
+    document.querySelectorAll(".layout-pick").forEach((row) => row.querySelectorAll("button").forEach((b) => {
+      const on = (L[row.dataset.set] || "top") === b.dataset.pos; b.setAttribute("aria-pressed", on); b.setAttribute("aria-checked", on);
+    }));
+  }
+  function setLayout(set, pos) { const L = store.get("layout", { primary: "top", secondary: "top" }); L[set] = pos; store.set("layout", L); renderLayouts(); }
+
   // --- first-run choices, folds, proxies
   function initUX() {
     if (!window.showDirectoryPicker) {
@@ -3592,6 +3617,8 @@ if (typeof module !== "undefined") module.exports = Core;
     const fc = $("fieldCanvas"); placeholder(fc.getContext("2d"), fc.width, fc.height, "Drop or open a focused frame, or turn on Live");
     const sc = $("secCanvas"); placeholder(sc.getContext("2d"), sc.width, sc.height, "Start a camera, watch a folder or open a photo");
     $("histFilter").insertAdjacentHTML("afterbegin", ""); // keep order
+    document.querySelectorAll(".layout-pick button").forEach((b) => (b.onclick = () => setLayout(b.closest(".layout-pick").dataset.set, b.dataset.pos)));
+    renderLayouts();
     renderStepper(); renderFreshness();
     setInterval(() => { renderStepper(); renderFreshness(); }, 1000);
     // tell the stepper when the lock check finishes
@@ -3602,7 +3629,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
 
   // ================================================================== backup, diagnostics, version
-  const APP_VERSION = "2026.11.28+73a6ad2";
+  const APP_VERSION = "2026.11.29+43c42e5";
   const enc = new TextEncoder();
 
   // --- keep the last few frames in memory so a diagnostic bundle can include them

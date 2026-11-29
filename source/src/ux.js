@@ -74,6 +74,24 @@
     else if (/^[1-7]$/.test(k)) { const tb = tabButtons()[+k - 1]; if (tb) showTab(tb.dataset.tab); }
   });
 
+  // --- screw/bolt diagrams that match the user's scope (first screw by or opposite the focuser)
+  function renderLayouts() {
+    const L = store.get("layout", { primary: "top", secondary: "top" });
+    document.querySelectorAll("g.bolt").forEach((g) => {
+      const start = L[g.dataset.set] === "bottom" ? 90 : -90, a = ((start + 120 * +g.dataset.i) * Math.PI) / 180; // clockwise on screen
+      const x = +g.dataset.cx + +g.dataset.r * Math.cos(a), y = +g.dataset.cy + +g.dataset.r * Math.sin(a);
+      g.querySelector("circle").setAttribute("cx", x.toFixed(1)); g.querySelector("circle").setAttribute("cy", y.toFixed(1));
+      const t = g.querySelector("text"); t.setAttribute("x", x.toFixed(1)); t.setAttribute("y", (y + +g.dataset.dy).toFixed(1));
+    });
+    document.querySelectorAll(".layout-caption").forEach((t) => {
+      t.textContent = `${t.dataset.first} ${L[t.dataset.set] === "bottom" ? "opposite the focuser" : t.dataset.set === "primary" ? "nearest the focuser" : "on the focuser side"}, then clockwise`;
+    });
+    document.querySelectorAll(".layout-pick").forEach((row) => row.querySelectorAll("button").forEach((b) => {
+      const on = (L[row.dataset.set] || "top") === b.dataset.pos; b.setAttribute("aria-pressed", on); b.setAttribute("aria-checked", on);
+    }));
+  }
+  function setLayout(set, pos) { const L = store.get("layout", { primary: "top", secondary: "top" }); L[set] = pos; store.set("layout", L); renderLayouts(); }
+
   // --- first-run choices, folds, proxies
   function initUX() {
     if (!window.showDirectoryPicker) {
@@ -104,6 +122,8 @@
     const fc = $("fieldCanvas"); placeholder(fc.getContext("2d"), fc.width, fc.height, "Drop or open a focused frame, or turn on Live");
     const sc = $("secCanvas"); placeholder(sc.getContext("2d"), sc.width, sc.height, "Start a camera, watch a folder or open a photo");
     $("histFilter").insertAdjacentHTML("afterbegin", ""); // keep order
+    document.querySelectorAll(".layout-pick button").forEach((b) => (b.onclick = () => setLayout(b.closest(".layout-pick").dataset.set, b.dataset.pos)));
+    renderLayouts();
     renderStepper(); renderFreshness();
     setInterval(() => { renderStepper(); renderFreshness(); }, 1000);
     // tell the stepper when the lock check finishes

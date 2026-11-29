@@ -1,6 +1,6 @@
 // Offline cache for the Collimation Assistant. Serves the cached app instantly and
 // refreshes it in the background, so a new version appears on the next launch.
-const CACHE = "collimator-13d5e4450d";
+const CACHE = "collimator-7b83e2898f";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
